@@ -255,8 +255,14 @@ def run_ptq(
     fp16_onnx = os.path.join(weights_dir, f"{out_stem}_fp16.onnx")
     engine_path = os.path.join(weights_dir, f"{out_stem}.engine")
 
-    yolo = YOLO(pt_path, task=task)
-    nn_model = yolo.model.to(device).eval()
+    ckpt_obj = torch.load(pt_path, map_location=device, weights_only=False) if pt_path.endswith(".pt") else None
+    if isinstance(ckpt_obj, dict) and "model" in ckpt_obj and "train_args" not in ckpt_obj:
+        nn_model = ckpt_obj["model"].to(device).float().eval()
+        names = ckpt_obj.get("names", {0: "hand_grip_knife", 1: "knife", 2: "phone"})
+    else:
+        yolo = YOLO(pt_path, task=task)
+        nn_model = yolo.model.to(device).eval()
+        names = yolo.names if isinstance(yolo.names, dict) else dict(enumerate(yolo.names))
     nn_model.fuse()
     nn_model.end2end = True
     head = nn_model.model[-1]
@@ -328,7 +334,7 @@ def run_ptq(
         "task": task,
         "batch": 1,
         "imgsz": [384, 640],
-        "names": yolo.names if isinstance(yolo.names, dict) else dict(enumerate(yolo.names)),
+        "names": names,
         "end2end": True,
     }
     if task == "pose":
@@ -355,15 +361,17 @@ def main():
     parser.add_argument("--lock-p3", action="store_true", help="Also lock model.16 (P3 neck exit) to FP16")
     parser.add_argument("--n-calib", type=int, default=600)
     parser.add_argument("--load-calib", type=str, default=None, help="Reuse saved calibrated state_dict")
+    parser.add_argument("--custom-ckpt", type=str, default=None, help="Custom .pt checkpoint (e.g. pruned model)")
+    parser.add_argument("--out-stem", type=str, default=None, help="Output stem in weights/")
     args = parser.parse_args()
 
     if args.pose:
-        pt = os.path.join(REPO_DIR, "weights", "yolo26s-pose.pt")
-        stem = "yolo26s-pose_int8ptq"
+        pt = args.custom_ckpt or os.path.join(REPO_DIR, "weights", "yolo26s-pose.pt")
+        stem = args.out_stem or "yolo26s-pose_int8ptq"
         res = run_ptq(pt, stem, task="pose", n_calib=min(args.n_calib, 500), lock_p3=args.lock_p3, load_calib=args.load_calib)
     else:
-        pt = os.path.join(REPO_DIR, "weights", "stage1_repro846_kdgtclean_p250.pt")
-        stem = "stage1_repro846_kdgtclean_p250_int8ptq" + ("_lockp3" if args.lock_p3 else "")
+        pt = args.custom_ckpt or os.path.join(REPO_DIR, "weights", "stage1_repro846_kdgtclean_p250.pt")
+        stem = args.out_stem or ("stage1_repro846_kdgtclean_p250_int8ptq" + ("_lockp3" if args.lock_p3 else ""))
         res = run_ptq(pt, stem, task="detect", n_calib=args.n_calib, lock_p3=args.lock_p3, load_calib=args.load_calib)
     print(json.dumps(res, indent=2))
 

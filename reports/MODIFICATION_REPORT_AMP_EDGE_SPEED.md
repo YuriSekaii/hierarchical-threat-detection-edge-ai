@@ -220,3 +220,72 @@ Commands run:
 ### 5. Files
 - [`scripts/train_stage1_qad.py`](../scripts/train_stage1_qad.py)
 - [`results/amp_edge_speed/step2b_int8_qad.json`](../results/amp_edge_speed/step2b_int8_qad.json)
+
+---
+
+## Step 3 — Hardware-Aligned Structured Channel Pruning + CrossKD/OSA + Stacked Mixed-Precision INT8
+
+### 1. Question
+Does hardware-aligned structured channel pruning (`torch-pruning==1.6.1` DepGraph + Isomorphic Pruning, `round_to=32`, ~25–30% FLOPs cut) recovered with CrossKD + OSA distillation and stacked into Mixed-Precision INT8 PTQ/QAD deliver faster inference while preserving Stage 1 recall?
+
+### 2. What was implemented & run
+- Installed `torch-pruning==1.6.1` in `.venv` (zero dependency conflicts).
+- Added [`src/prune_utils.py`](../src/prune_utils.py) (`C3k2Pruned`, picklable `torch.split` wrapper for asymmetrically pruned `C3k2` blocks) and [`scripts/prune_stage1_isomorphic.py`](../scripts/prune_stage1_isomorphic.py):
+  - Splits `C3k2.cv1.chunk(2, 1)` into explicit `cv1_a`/`cv1_b` for DepGraph tracing, merges back into `C3k2Pruned`, protects `model.0` (stem), `model.10` (C2PSA), `model.16` (P3 neck exit), `model.22.m.0.1` (PSABlock), and `model.23` (Detect).
+  - At `pruning_ratio=0.15`: **MACs `6.707G -> 4.789G (-28.6%)`, Params `9.950M -> 7.292M (-26.7%)`** (fused: `6,809,957` params, `14.2` vs `20.5` GFLOPs = `-30.7%` GFLOPs); `round_to=32` verified on all pruned Conv2d layers.
+- **Step 3a (Pruned FP16 Recovery):** 50 epochs CrossKD + OSA + `E2ELoss` (`one2many` + `one2one`) on `lab_gt_clean/train.txt` (`lr=5e-4`, 3-epoch warmup + cosine decay), best Val F1 `89.71%` (`R=84.58%`) at Epoch 22 -> `stage1_repro846_kdgtclean_p250_pruned30.engine` (`57.01 MB`, `250` layers).
+- **Step 3b (Pruned + Mixed-Precision INT8 Entropy PTQ):** 600-frame `HistogramCalibrator(entropy)` + 14 residual shortcuts + FP16 lock (`*model.0.*`, `*model.10.*`, `*model.22.m.0.1.*`, `*model.23.*`) + `autocast(data_max=2048)` -> `stage1_repro846_kdgtclean_p250_pruned30_int8ptq.engine` (`59.93 MB`, `359` layers, `conv_in_dt={Int8: 65, Half: 37, Float: 0}`).
+- **Step 3c (Pruned + Stacked INT8 QAD):** 15 epochs (`lr=2e-5`, `sup=0.5, kd=1.5, cross=1.0, osa=0.5`) from Step 3b calibrated state against frozen unpruned FP32 teacher, best Val F1 `89.01%` (`R=84.58%`) at Epoch 12 -> `stage1_repro846_kdgtclean_p250_pruned30_int8qad.engine` (`59.88 MB`, `369` layers, `conv_in_dt={Int8: 65, Half: 37, Float: 0}`).
+
+Commands run:
+```powershell
+.\.venv\Scripts\python.exe -u scripts\prune_stage1_isomorphic.py
+.\.venv\Scripts\python.exe -u scripts\train_stage1_qad.py --student-pt weights\stage1_repro846_kdgtclean_p250_pruned30_init.pt --out-stem stage1_repro846_kdgtclean_p250_pruned30 --no-quant --use-o2m --lr 5e-4 --warmup-epochs 3 --epochs 50 --kd-weight 1.5 --cross-weight 1.0 --osa-weight 1.0
+.\.venv\Scripts\python.exe -u scripts\bench_step2_int8.py --int8-engine weights\stage1_repro846_kdgtclean_p250_pruned30.engine --out-json results\amp_edge_speed\step3a_pruned_fp16.json
+.\.venv\Scripts\python.exe -u scripts\quantize_stage1_ptq.py --custom-ckpt weights\stage1_repro846_kdgtclean_p250_pruned30_best.pt --out-stem stage1_repro846_kdgtclean_p250_pruned30_int8ptq
+.\.venv\Scripts\python.exe -u scripts\bench_step2_int8.py --int8-engine weights\stage1_repro846_kdgtclean_p250_pruned30_int8ptq.engine --out-json results\amp_edge_speed\step3b_pruned_int8_ptq.json
+.\.venv\Scripts\python.exe -u scripts\train_stage1_qad.py --student-pt weights\stage1_repro846_kdgtclean_p250_pruned30_best.pt --calib-ckpt weights\stage1_repro846_kdgtclean_p250_pruned30_int8ptq_calib.pt --out-stem stage1_repro846_kdgtclean_p250_pruned30_int8qad --epochs 15 --lr 2e-5 --sup-weight 0.5 --kd-weight 1.5 --cross-weight 1.0 --osa-weight 0.5
+.\.venv\Scripts\python.exe -u scripts\bench_step2_int8.py --int8-engine weights\stage1_repro846_kdgtclean_p250_pruned30_int8qad.engine --out-json results\amp_edge_speed\step3c_pruned_int8_qad.json
+```
+
+### 3. Step 3 Results
+
+| Model | Conf | GT P | GT R | GT F1 | OOD FP | Lab Knife Mean / Min | Take 002 | Phone 050 FA | Remote 056 FA | Pure GPU (ms / FPS) | E2E 1920x1440 (ms / FPS) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| FP16 Baseline | 0.20 | 56.43% | 89.58% | 69.24% | 52 | 37.19% / 3.61% | 77.28% | 3.61% | 5.28% | 1.860 / 537.6 | 3.905 / 256.1 |
+| Step 3a Pruned FP16 | 0.20 | 59.77% | 63.75% | 61.69% | 13 | 35.09% / 0.99% | 66.05% | 1.03% | 0.99% | **1.758 / 568.8** | 4.023 / 248.6 |
+| Step 3a Pruned FP16 | 0.10 | 49.24% | 67.08% | 56.79% | 20 | — | — | — | — | — | — |
+| Step 3b Pruned INT8 PTQ | 0.20 | 81.94% | 49.17% | 61.46% | 8 | 30.09% / 0.66% | 55.70% | 0.77% | 0.66% | 2.252 / 444.1 | 4.305 / 232.3 |
+| Step 3b Pruned INT8 PTQ | 0.10 | 81.13% | 53.75% | 64.66% | 9 | 32.38% / 0.66% | 60.90% | 0.77% | 0.66% | — | — |
+| Step 3c Pruned INT8 QAD | 0.20 | 79.24% | 60.42% | 68.56% | 8 | 33.60% / 1.03% | 67.11% | 1.03% | 1.65% | 2.193 / 456.0 | 4.183 / 239.1 |
+| Step 3c Pruned INT8 QAD | 0.10 | 75.73% | 65.00% | 69.96% | 15 | 35.67% / 2.32% | 70.15% | 2.32% | 2.64% | — | — |
+
+### 4. Step 3 Findings
+1. **Pruning `-28.6%` MACs cuts pure GPU latency (`1.758 ms` vs `1.830 ms` FP16 on RTX 3090), but sacrifices out-of-lab small-knife recall:** Even with `round_to=32` + CrossKD + OSA recovering `89.71%` Val F1 on `lab_gt_clean/val.txt`, `Ground_Truth_Dataset` recall dropped to `63.75%` (`67.08%` at `conf=0.10`), because YOLO26s (`9.95M` params) is already compact and `lab_gt_clean` lacks the full `2560x1600` OOD/coat diversity of the original teacher training set.
+2. **Stacked INT8 QAD (Step 3c) strongly outperforms naive PTQ on a pruned model (Step 3b):** Recovering GT Recall from `49.17%` -> `60.42%` (`65.00%` at `conf=0.10`, `F1=69.96%`) and Lab knife mean from `30.09%` -> `35.67%`.
+
+---
+
+## Master Summary & Edge Deployment Recommendations (Steps 1–3)
+
+| Configuration | Stage | GT P / R / F1 (@conf) | OOD FP | Lab Knife Mean | Phone 050 FA | RTX 3090 Pure GPU | Verdict |
+|---|---|---|---|---|---|---|---|
+| **Baseline FP16** | Stage 1 | 56.4% / 89.6% / 69.2% (@0.20) | 52 | 37.19% | 3.61% | 1.80–1.86 ms | Baseline preserved |
+| **Step 1 GPU Letterbox** | Stage 1+2a | **56.9% / 89.6% / 69.6%** (@0.20) | 51 | 37.17% | 3.61% | — (E2E 8.19 ms PCIe) | **Enable on Jetson/Tegra only** (`default_gpu_preprocess`) |
+| **Step 2a INT8 Entropy PTQ** | Stage 1 | **56.2% / 91.3% / 69.5%** (@0.20) | **27** | **37.60%** | **3.09%** | 2.23 ms (39.4 MB) | **Recommended Stage 1 for Orin Nano** (beats FP16 R, F1, OOD FP; `@0.22` gives 71.2% F1, 91.3% R) |
+| **Step 2b INT8 QAD** | Stage 1 | **65.3% / 87.1% / 74.6%** (@0.20) | **26** | 35.66% (37.3% @0.10) | **1.80%** | 2.09 ms (39.3 MB) | **Best low-FA / high-F1 option** (use `@0.10` for 89.2% R) |
+| **Step 2a INT8 PTQ (Pose)** | Stage 2a | 150/150 det, 0 ID sw, **14.97 px** kpt drift | — | — | — | 2.34 ms (47.1 MB) | **Do NOT deploy without QAD; keep Stage 2a in FP16** |
+| **Step 3a–c Pruned (-28.6% MACs)** | Stage 1 | 63.8–79.2% / 60.4–65.0% | 8–15 | 33.6–35.7% | 1.0–2.3% | **1.76 ms** FP16 / 2.19 ms INT8 | **Not recommended for primary** (recall drop too large on small GT knives) |
+
+### Files Added / Modified
+- [`src/gpu_preprocess.py`](../src/gpu_preprocess.py)
+- [`src/prune_utils.py`](../src/prune_utils.py)
+- [`src/stage1_detector.py`](../src/stage1_detector.py)
+- [`src/stage2a_pose_tracker.py`](../src/stage2a_pose_tracker.py)
+- [`src/engine_builder.py`](../src/engine_builder.py)
+- [`tests/test_gpu_preprocess.py`](../tests/test_gpu_preprocess.py)
+- [`scripts/bench_step1_gpu_preprocess.py`](../scripts/bench_step1_gpu_preprocess.py)
+- [`scripts/quantize_stage1_ptq.py`](../scripts/quantize_stage1_ptq.py)
+- [`scripts/bench_step2_int8.py`](../scripts/bench_step2_int8.py)
+- [`scripts/train_stage1_qad.py`](../scripts/train_stage1_qad.py)
+- [`scripts/prune_stage1_isomorphic.py`](../scripts/prune_stage1_isomorphic.py)

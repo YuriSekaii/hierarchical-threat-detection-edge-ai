@@ -14,6 +14,7 @@ Never trains or validates on Ground_Truth_Dataset or Take 002.
 """
 
 import argparse
+import copy
 import math
 import os
 import random
@@ -139,6 +140,13 @@ def collate_yolo_batch(items):
         "cls": torch.cat(cls_list, dim=0) if cls_list else torch.zeros((0, 1), dtype=torch.float32),
         "bboxes": torch.cat(box_list, dim=0) if box_list else torch.zeros((0, 4), dtype=torch.float32),
     }
+
+
+def _clean_copy_for_save(m):
+    mc = copy.deepcopy(m).cpu()
+    for sub in mc.modules():
+        sub._forward_hooks.clear()
+    return mc
 
 
 def _attach_neck_hooks(nn_model, store: dict):
@@ -268,6 +276,8 @@ def export_qad_to_trt(nn_model, out_stem: str, names: dict, quantized: bool = Tr
     engine_path = os.path.join(weights_dir, f"{out_stem}.engine")
 
     nn_model.cpu().eval()
+    if not quantized:
+        nn_model.fuse()
     nn_model.end2end = True
     head = nn_model.model[-1]
     head.export = True
@@ -326,25 +336,27 @@ def build_student_and_teacher(args, device):
     for p in teacher.parameters():
         p.requires_grad = False
 
-    if args.student_pt.endswith("_calib.pt") or not args.no_quant:
-        yolo_s = YOLO(args.teacher_pt if args.student_pt.endswith("_calib.pt") else args.student_pt, task="detect")
-        student = yolo_s.model.to(device).eval()
+    if not args.no_quant:
+        if args.student_pt.endswith("_calib.pt") or args.student_pt == args.teacher_pt:
+            student = YOLO(args.teacher_pt, task="detect").model.to(device).eval()
+        else:
+            ckpt = torch.load(args.student_pt, map_location=device, weights_only=False)
+            student = (ckpt["model"] if isinstance(ckpt, dict) and "model" in ckpt else YOLO(args.student_pt, task="detect").model).to(device).eval()
         student.fuse()
         student.end2end = True
-        if not args.no_quant:
-            mtq.quantize(student, build_entropy_int8_config(), forward_loop=None)
-            patch_residual_add_quantizers(student)
-            sd = torch.load(args.calib_ckpt, map_location=device, weights_only=False)
-            for name, mod in student.named_modules():
-                if isinstance(mod, TensorQuantizer):
-                    k = f"{name}._amax"
-                    if k in sd:
-                        mod.amax = sd[k].clone().detach().to(device)
-                        mod.enable_quant()
-                        mod.disable_calib()
-            student.load_state_dict(sd, strict=False)
-            student.to(device)
-            lock_sensitive_layers_fp16(student, lock_p3=False)
+        mtq.quantize(student, build_entropy_int8_config(), forward_loop=None)
+        patch_residual_add_quantizers(student)
+        sd = torch.load(args.calib_ckpt, map_location=device, weights_only=False)
+        for name, mod in student.named_modules():
+            if isinstance(mod, TensorQuantizer):
+                k = f"{name}._amax"
+                if k in sd:
+                    mod.amax = sd[k].clone().detach().to(device)
+                    mod.enable_quant()
+                    mod.disable_calib()
+        student.load_state_dict(sd, strict=False)
+        student.to(device)
+        lock_sensitive_layers_fp16(student, lock_p3=False)
     else:
         ckpt = torch.load(args.student_pt, map_location=device, weights_only=False)
         student = ckpt["model"] if isinstance(ckpt, dict) and "model" in ckpt else YOLO(args.student_pt, task="detect").model
@@ -368,6 +380,11 @@ def main():
     parser.add_argument("--batch-size", type=int, default=16)
     parser.add_argument("--lr", type=float, default=3e-5)
     parser.add_argument("--osa-weight", type=float, default=0.5)
+    parser.add_argument("--kd-weight", type=float, default=1.0)
+    parser.add_argument("--cross-weight", type=float, default=0.5)
+    parser.add_argument("--sup-weight", type=float, default=1.0)
+    parser.add_argument("--warmup-epochs", type=int, default=0)
+    parser.add_argument("--use-o2m", action="store_true")
     parser.add_argument("--no-quant", action="store_true")
     parser.add_argument("--sanity-check", action="store_true")
     parser.add_argument("--skip-export", action="store_true")
@@ -403,7 +420,16 @@ def main():
     print(f"[VAL init] {init_val}", flush=True)
 
     opt = torch.optim.AdamW([p for p in student.parameters() if p.requires_grad], lr=args.lr, weight_decay=1e-4)
-    sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=args.epochs, eta_min=max(args.lr * 0.03, 1e-6))
+    eta_min = max(args.lr * 0.02, 1e-6)
+
+    def _lr_lambda(ep_idx):
+        if args.warmup_epochs > 0 and ep_idx < args.warmup_epochs:
+            return 0.1 + 0.9 * (ep_idx + 1) / args.warmup_epochs
+        t_cur = ep_idx - args.warmup_epochs
+        t_tot = max(1, args.epochs - args.warmup_epochs)
+        return (eta_min / args.lr) + (1.0 - eta_min / args.lr) * 0.5 * (1.0 + math.cos(math.pi * t_cur / t_tot))
+
+    sched = torch.optim.lr_scheduler.LambdaLR(opt, lr_lambda=_lr_lambda)
 
     best_score = (-1.0, -1.0)
     best_ckpt = os.path.join(REPO_DIR, "weights", f"{args.out_stem}_best.pt")
@@ -435,13 +461,22 @@ def main():
 
             l_sup_vec, _ = e2e_loss.one2one.loss(s_o2o, batch_dev)
             l_sup = l_sup_vec.sum() / B
+            if args.use_o2m:
+                s_o2m = s_head.forward_head(flist_s, **s_head.one2many)
+                l_o2m_vec, _ = e2e_loss.one2many.loss(s_o2m, batch_dev)
+                l_sup = 0.5 * l_sup + 0.5 * (l_o2m_vec.sum() / B)
 
             l_kd_cls, l_kd_box = compute_distill_pair(s_head, s_o2o, t_o2o, qfl=False)
             cross_o2o = t_head.forward_head(flist_s, **t_head.one2one)
             l_cross_cls, l_cross_box = compute_distill_pair(t_head, cross_o2o, t_o2o, qfl=True)
             l_osa = compute_osa_loss(flist_s, flist_t, batch, device)
 
-            loss = l_sup + (l_kd_cls + l_kd_box) + 0.5 * (l_cross_cls + l_cross_box) + w_osa * l_osa
+            loss = (
+                args.sup_weight * l_sup
+                + args.kd_weight * (l_kd_cls + l_kd_box)
+                + args.cross_weight * (l_cross_cls + l_cross_box)
+                + w_osa * l_osa
+            )
             assert torch.isfinite(loss), f"Non-finite loss at ep={ep+1} step={step}: {loss}"
 
             opt.zero_grad(set_to_none=True)
@@ -462,16 +497,26 @@ def main():
             sc = (val_m["f1"], val_m["recall"])
             if sc >= best_score:
                 best_score = sc
-                torch.save(student.state_dict(), best_ckpt)
+                if args.no_quant:
+                    torch.save({"model": _clean_copy_for_save(student), "names": names}, best_ckpt)
+                else:
+                    torch.save(student.state_dict(), best_ckpt)
                 print(f"  -> New best saved to {os.path.basename(best_ckpt)} (F1={val_m['f1']}%, R={val_m['recall']}%)", flush=True)
         else:
             print(f"[EP {ep+1:02d}/{args.epochs:02d}] loss={mean_l:.4f} lr={sched.get_last_lr()[0]:.2e}", flush=True)
 
-    torch.save(student.state_dict(), last_ckpt)
+    if args.no_quant:
+        torch.save({"model": _clean_copy_for_save(student), "names": names}, last_ckpt)
+    else:
+        torch.save(student.state_dict(), last_ckpt)
     if not args.skip_export:
-        sd_best = torch.load(best_ckpt, map_location="cpu", weights_only=False)
-        student.load_state_dict(sd_best, strict=False)
-        export_qad_to_trt(student, args.out_stem, names, quantized=(not args.no_quant))
+        loaded = torch.load(best_ckpt, map_location="cpu", weights_only=False)
+        if args.no_quant:
+            exp_model = loaded["model"]
+        else:
+            student.load_state_dict(loaded, strict=False)
+            exp_model = student
+        export_qad_to_trt(exp_model, args.out_stem, names, quantized=(not args.no_quant))
 
 
 if __name__ == "__main__":
