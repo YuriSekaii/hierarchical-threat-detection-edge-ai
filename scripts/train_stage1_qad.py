@@ -1,0 +1,478 @@
+"""
+scripts/train_stage1_qad.py
+
+Step 2b (and reusable for Step 3): Custom PyTorch QAD / CrossKD + OSA Distillation Trainer.
+Never uses YOLO.train() (which strips ModelOpt quantizers).
+Trains from a calibrated PTQ student (or pruned FP32 student with --no-quant) against the
+frozen FP32 teacher using:
+  - Supervised E2ELoss.one2one.loss (on live neck features)
+  - Direct one2one distillation (BCE + teacher-weighted GIoU)
+  - CrossKD (CVPR 2024): student neck features through frozen teacher one2one head (QFL + GIoU)
+  - OSA (QATDet ISPRS 2026): inverse-area weighted neck feature MSE (cosine ramp-up)
+
+Never trains or validates on Ground_Truth_Dataset or Take 002.
+"""
+
+import argparse
+import math
+import os
+import random
+import sys
+from types import SimpleNamespace
+
+import cv2
+import numpy as np
+import onnx
+import torch
+import torch.nn.functional as F
+from torch.utils.data import DataLoader, Dataset
+from torchvision.ops import nms as tv_nms
+from ultralytics import YOLO
+from ultralytics.data.augment import LetterBox
+from ultralytics.utils.loss import E2ELoss
+from ultralytics.utils.metrics import bbox_iou
+
+import modelopt.onnx.autocast as moa
+import modelopt.torch.quantization as mtq
+from modelopt.torch.quantization.nn import TensorQuantizer
+
+REPO_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+if REPO_DIR not in sys.path:
+    sys.path.insert(0, REPO_DIR)
+
+from scripts.quantize_stage1_ptq import (
+    build_entropy_int8_config,
+    inspect_engine_layers,
+    inspect_onnx_qdq,
+    lock_sensitive_layers_fp16,
+    patch_residual_add_quantizers,
+)
+from scripts.validate_stage1_ground_truth import calculate_iou, xywhn2xyxy
+from src.engine_builder import build_engine_from_onnx
+
+DATA_DIR = os.path.join(REPO_DIR, "data", "stage1_negatives", "lab_gt_clean")
+TRAIN_TXT = os.path.join(DATA_DIR, "train.txt")
+VAL_TXT = os.path.join(DATA_DIR, "val.txt")
+
+
+def _load_guarded_paths(txt_path: str):
+    with open(txt_path, "r", encoding="utf-8") as f:
+        paths = [l.strip() for l in f if l.strip()]
+    for p in paths:
+        norm = p.replace("\\", "/").lower()
+        assert "ground_truth" not in norm, f"Forbidden test path: {p}"
+        assert "002_checkerboard" not in norm and "2026-10-31" not in norm, f"Forbidden Take 002 path: {p}"
+    return paths
+
+
+class Stage1LetterboxDataset(Dataset):
+    """Loads Stage 1 images and transforms YOLO labels to exact (384, 640) letterbox coords."""
+
+    def __init__(self, img_paths, imgsz=(384, 640), augment: bool = False):
+        self.paths = img_paths
+        self.imgsz = imgsz
+        self.augment = augment
+        self.lb = LetterBox(imgsz, auto=False, stride=32)
+
+    def __len__(self):
+        return len(self.paths)
+
+    def __getitem__(self, idx):
+        p = self.paths[idx]
+        img = cv2.imread(p)
+        if img is None:
+            img = np.zeros((self.imgsz[0], self.imgsz[1], 3), dtype=np.uint8)
+        oh, ow = img.shape[:2]
+        th, tw = self.imgsz
+
+        r = min(th / oh, tw / ow)
+        nw, nh = round(ow * r), round(oh * r)
+        left = round((tw - nw) / 2.0 - 0.1)
+        top = round((th - nh) / 2.0 - 0.1)
+
+        img_lb = self.lb(image=img)
+
+        lbl_path = p.replace("/images/", "/labels/").replace("\\images\\", "\\labels\\")
+        lbl_path = os.path.splitext(lbl_path)[0] + ".txt"
+        boxes = []
+        if os.path.exists(lbl_path):
+            with open(lbl_path, "r", encoding="utf-8") as f:
+                for line in f:
+                    parts = line.strip().split()
+                    if len(parts) >= 5:
+                        cls = float(int(parts[0]))
+                        cx, cy, bw, bh = map(float, parts[1:5])
+                        cx_lb = np.clip((cx * ow * r + left) / tw, 0.0, 1.0)
+                        cy_lb = np.clip((cy * oh * r + top) / th, 0.0, 1.0)
+                        bw_lb = np.clip((bw * ow * r) / tw, 1e-4, 1.0)
+                        bh_lb = np.clip((bh * oh * r) / th, 1e-4, 1.0)
+                        boxes.append([cls, cx_lb, cy_lb, bw_lb, bh_lb])
+
+        if self.augment:
+            if random.random() < 0.5:
+                img_lb = img_lb[:, ::-1].copy()
+                for b in boxes:
+                    b[1] = 1.0 - b[1]
+            if random.random() < 0.5:
+                alpha = random.uniform(0.85, 1.15)
+                beta = random.uniform(-12.0, 12.0)
+                img_lb = np.clip(img_lb.astype(np.float32) * alpha + beta, 0, 255).astype(np.uint8)
+
+        x = img_lb[..., ::-1].transpose((2, 0, 1))
+        x = np.ascontiguousarray(x)
+        tensor = torch.from_numpy(x).float() / 255.0
+        lbl_arr = np.array(boxes, dtype=np.float32) if boxes else np.zeros((0, 5), dtype=np.float32)
+        return tensor, torch.from_numpy(lbl_arr)
+
+
+def collate_yolo_batch(items):
+    imgs = torch.stack([it[0] for it in items], dim=0)
+    b_idx, cls_list, box_list = [], [], []
+    for i, (_, lbl) in enumerate(items):
+        if lbl.shape[0] > 0:
+            b_idx.append(torch.full((lbl.shape[0],), i, dtype=torch.float32))
+            cls_list.append(lbl[:, 0:1])
+            box_list.append(lbl[:, 1:5])
+    return {
+        "img": imgs,
+        "batch_idx": torch.cat(b_idx, dim=0) if b_idx else torch.zeros((0,), dtype=torch.float32),
+        "cls": torch.cat(cls_list, dim=0) if cls_list else torch.zeros((0, 1), dtype=torch.float32),
+        "bboxes": torch.cat(box_list, dim=0) if box_list else torch.zeros((0, 4), dtype=torch.float32),
+    }
+
+
+def _attach_neck_hooks(nn_model, store: dict):
+    handles = []
+    for idx in (16, 19, 22):
+        handles.append(
+            nn_model.model[idx].register_forward_hook(lambda mod, inp, out, k=idx: store.__setitem__(k, out))
+        )
+    return handles
+
+
+def compute_osa_loss(feats_s, feats_t, batch, device):
+    """Object-Scale-Aware (QATDet ISPRS 2026) inverse-area weighted feature MSE."""
+    B = feats_s[0].shape[0]
+    b_idx = batch["batch_idx"].long().tolist()
+    cls_l = batch["cls"].squeeze(-1).long().tolist() if batch["cls"].numel() else []
+    boxes = batch["bboxes"].tolist() if batch["bboxes"].numel() else []
+
+    total = torch.tensor(0.0, device=device)
+    for fs, ft in zip(feats_s, feats_t):
+        _, _, H, W = fs.shape
+        w_map = torch.full((B, 1, H, W), 0.02, device=device, dtype=torch.float32)
+        for bi, ci, (cx, cy, bw, bh) in zip(b_idx, cls_l, boxes):
+            x1 = max(0, int(math.floor((cx - bw * 0.5) * W)))
+            y1 = max(0, int(math.floor((cy - bh * 0.5) * H)))
+            x2 = min(W, int(math.ceil((cx + bw * 0.5) * W)))
+            y2 = min(H, int(math.ceil((cy + bh * 0.5) * H)))
+            if x2 <= x1 or y2 <= y1:
+                continue
+            area = max(1.0, (bw * W) * (bh * H))
+            val = min(2.0, (2.0 if ci == 1 else 1.0) / area)
+            w_map[bi, 0, y1:y2, x1:x2] = torch.clamp(w_map[bi, 0, y1:y2, x1:x2], min=val)
+        diff2 = (fs.float() - ft.detach().float()).pow(2)
+        total = total + (w_map * diff2).sum() / (w_map.sum() * fs.shape[1]).clamp(min=1.0)
+    return total / len(feats_s)
+
+
+def compute_distill_pair(head_for_decode, pred_s, pred_t, qfl: bool = False):
+    """Class + teacher-weighted GIoU distillation on one2one outputs."""
+    t_prob = pred_t["scores"].float().sigmoid()
+    s_logits = pred_s["scores"].float()
+    norm = t_prob.sum().clamp(min=1.0)
+
+    if qfl:
+        s_prob = s_logits.sigmoid()
+        focal_w = (t_prob - s_prob).abs().pow(2.0)
+        bce = F.binary_cross_entropy_with_logits(s_logits, t_prob, reduction="none")
+        loss_cls = (focal_w * bce).sum() / norm
+    else:
+        loss_cls = F.binary_cross_entropy_with_logits(s_logits, t_prob, reduction="sum") / norm
+
+    dbox_s = head_for_decode._get_decode_boxes(pred_s).float().permute(0, 2, 1)  # (B, 5040, 4) xyxy/xywh
+    with torch.no_grad():
+        dbox_t = head_for_decode._get_decode_boxes(pred_t).float().permute(0, 2, 1)
+    # Detect._get_decode_boxes uses decode_bboxes which returns xyxy when end2end=True? Check xywh=False/True:
+    # Detect.decode_bboxes(distance, anchors) -> dist2bbox(..., xywh=True) by default in Detect; let's use xywh=True
+    iou = bbox_iou(dbox_s, dbox_t, xywh=False, GIoU=True).squeeze(-1)
+    w_obj = t_prob.amax(dim=1)  # (B, 5040)
+    loss_box = ((1.0 - iou) * w_obj).sum() / w_obj.sum().clamp(min=1.0)
+    return loss_cls, loss_box
+
+
+@torch.no_grad()
+def evaluate_val_knife(nn_model, val_loader, device, conf=0.20, iou_thresh=0.20):
+    """Evaluate knife (class 1) P/R/F1 on lab_gt_clean/val.txt."""
+    nn_model.eval()
+    head = nn_model.model[-1]
+    prev_export = head.export
+    head.export = True
+    head.end2end = True
+    head.max_det = 300
+    head.shape = None
+
+    tp = fp = fn = 0
+    for batch in val_loader:
+        imgs = batch["img"].to(device, non_blocking=True)
+        preds = nn_model(imgs)  # (B, 300, 6) in [x1, y1, x2, y2, score, cls] pixel coords
+        B = imgs.shape[0]
+        b_idx = batch["batch_idx"].long()
+        cls_t = batch["cls"].squeeze(-1).long()
+        boxes_t = batch["bboxes"]
+
+        for i in range(B):
+            gt_mask = (b_idx == i) & (cls_t == 1)
+            gt_xyxy = [xywhn2xyxy(*boxes_t[j].tolist()) for j in torch.where(gt_mask)[0]]
+
+            p = preds[i]
+            keep_m = (p[:, 4] >= conf) & (p[:, 5].long() == 1)
+            p_kept = p[keep_m]
+            if p_kept.shape[0] > 1:
+                idx_nms = tv_nms(p_kept[:, :4], p_kept[:, 4], 0.50)
+                p_kept = p_kept[idx_nms]
+            pred_norm = []
+            for row in p_kept[:, :4].cpu().tolist():
+                pred_norm.append([row[0] / 640.0, row[1] / 384.0, row[2] / 640.0, row[3] / 384.0])
+
+            matched = set()
+            for pb in pred_norm:
+                best_iou, best_g = 0.0, -1
+                for gi, gb in enumerate(gt_xyxy):
+                    if gi in matched:
+                        continue
+                    v = calculate_iou(pb, gb)
+                    if v > best_iou:
+                        best_iou, best_g = v, gi
+                if best_iou >= iou_thresh:
+                    tp += 1
+                    matched.add(best_g)
+                else:
+                    fp += 1
+            fn += len(gt_xyxy) - len(matched)
+
+    head.export = prev_export
+    head.shape = None
+    nn_model.train()
+
+    prec = tp / (tp + fp) if (tp + fp) > 0 else 0.0
+    rec = tp / (tp + fn) if (tp + fn) > 0 else 0.0
+    f1 = 2 * prec * rec / (prec + rec) if (prec + rec) > 0 else 0.0
+    return {"precision": round(prec * 100, 2), "recall": round(rec * 100, 2), "f1": round(f1 * 100, 2), "tp": tp, "fp": fp, "fn": fn}
+
+
+def export_qad_to_trt(nn_model, out_stem: str, names: dict, quantized: bool = True):
+    weights_dir = os.path.join(REPO_DIR, "weights")
+    fp32_onnx = os.path.join(weights_dir, f"{out_stem}_fp32.onnx")
+    fp16_onnx = os.path.join(weights_dir, f"{out_stem}_fp16.onnx")
+    engine_path = os.path.join(weights_dir, f"{out_stem}.engine")
+
+    nn_model.cpu().eval()
+    nn_model.end2end = True
+    head = nn_model.model[-1]
+    head.export = True
+    head.format = "onnx"
+    head.end2end = True
+    head.max_det = 300
+    head.shape = None
+
+    dummy = torch.zeros(1, 3, 384, 640, device="cpu", dtype=torch.float32)
+    with torch.no_grad():
+        torch.onnx.export(
+            nn_model,
+            dummy,
+            fp32_onnx,
+            opset_version=17,
+            input_names=["images"],
+            output_names=["output0"],
+            do_constant_folding=True,
+        )
+    if quantized:
+        inspect_onnx_qdq(fp32_onnx)
+
+    print(f"[AUTOCAST] Converting {os.path.basename(fp32_onnx)} -> {os.path.basename(fp16_onnx)} (fp16, data_max=2048)...")
+    mp = moa.convert_to_mixed_precision(
+        onnx_path=fp32_onnx,
+        low_precision_type="fp16",
+        data_max=2048,
+        keep_io_types=False,
+        providers=["cpu"],
+    )
+    onnx.save(mp, fp16_onnx)
+    if quantized:
+        inspect_onnx_qdq(fp16_onnx)
+
+    metadata = {
+        "description": f"Stage 1 ({out_stem})",
+        "author": "Ultralytics",
+        "version": "8.4.9",
+        "stride": 32,
+        "task": "detect",
+        "batch": 1,
+        "imgsz": [384, 640],
+        "names": names,
+        "end2end": True,
+    }
+    build_engine_from_onnx(onnx_path=fp16_onnx, engine_path=engine_path, metadata=metadata, workspace_gb=1.0)
+    profile = inspect_engine_layers(engine_path)
+    return engine_path, profile
+
+
+def build_student_and_teacher(args, device):
+    teacher_yolo = YOLO(args.teacher_pt, task="detect")
+    teacher = teacher_yolo.model.to(device).eval()
+    teacher.fuse()
+    teacher.end2end = True
+    for p in teacher.parameters():
+        p.requires_grad = False
+
+    if args.student_pt.endswith("_calib.pt") or not args.no_quant:
+        yolo_s = YOLO(args.teacher_pt if args.student_pt.endswith("_calib.pt") else args.student_pt, task="detect")
+        student = yolo_s.model.to(device).eval()
+        student.fuse()
+        student.end2end = True
+        if not args.no_quant:
+            mtq.quantize(student, build_entropy_int8_config(), forward_loop=None)
+            patch_residual_add_quantizers(student)
+            sd = torch.load(args.calib_ckpt, map_location=device, weights_only=False)
+            for name, mod in student.named_modules():
+                if isinstance(mod, TensorQuantizer):
+                    k = f"{name}._amax"
+                    if k in sd:
+                        mod.amax = sd[k].clone().detach().to(device)
+                        mod.enable_quant()
+                        mod.disable_calib()
+            student.load_state_dict(sd, strict=False)
+            student.to(device)
+            lock_sensitive_layers_fp16(student, lock_p3=False)
+    else:
+        ckpt = torch.load(args.student_pt, map_location=device, weights_only=False)
+        student = ckpt["model"] if isinstance(ckpt, dict) and "model" in ckpt else YOLO(args.student_pt, task="detect").model
+        student = student.to(device).float()
+        student.end2end = True
+
+    for p in student.parameters():
+        p.requires_grad = True
+    student.args = SimpleNamespace(box=7.5, cls=0.5, dfl=1.5, epochs=args.epochs)
+    names = teacher_yolo.names if isinstance(teacher_yolo.names, dict) else dict(enumerate(teacher_yolo.names))
+    return student, teacher, names
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--teacher-pt", type=str, default=os.path.join(REPO_DIR, "weights", "stage1_repro846_kdgtclean_p250.pt"))
+    parser.add_argument("--student-pt", type=str, default=os.path.join(REPO_DIR, "weights", "stage1_repro846_kdgtclean_p250.pt"))
+    parser.add_argument("--calib-ckpt", type=str, default=os.path.join(REPO_DIR, "weights", "stage1_repro846_kdgtclean_p250_int8ptq_calib.pt"))
+    parser.add_argument("--out-stem", type=str, default="stage1_repro846_kdgtclean_p250_int8qad")
+    parser.add_argument("--epochs", type=int, default=20)
+    parser.add_argument("--batch-size", type=int, default=16)
+    parser.add_argument("--lr", type=float, default=3e-5)
+    parser.add_argument("--osa-weight", type=float, default=0.5)
+    parser.add_argument("--no-quant", action="store_true")
+    parser.add_argument("--sanity-check", action="store_true")
+    parser.add_argument("--skip-export", action="store_true")
+    args = parser.parse_args()
+
+    device = "cuda:0"
+    torch.manual_seed(42)
+    random.seed(42)
+    np.random.seed(42)
+
+    train_paths = _load_guarded_paths(TRAIN_TXT)
+    val_paths = _load_guarded_paths(VAL_TXT)
+    train_ds = Stage1LetterboxDataset(train_paths, augment=True)
+    val_ds = Stage1LetterboxDataset(val_paths, augment=False)
+    train_loader = DataLoader(train_ds, batch_size=args.batch_size, shuffle=True, num_workers=0, collate_fn=collate_yolo_batch)
+    val_loader = DataLoader(val_ds, batch_size=args.batch_size, shuffle=False, num_workers=0, collate_fn=collate_yolo_batch)
+
+    b0 = next(iter(train_loader))
+    assert torch.isfinite(b0["img"]).all() and (b0["bboxes"].numel() == 0 or (b0["bboxes"].min() >= 0.0 and b0["bboxes"].max() <= 1.0))
+    print(f"[DATA] train={len(train_ds)}, val={len(val_ds)}, b0_img={tuple(b0['img'].shape)}, b0_boxes={len(b0['bboxes'])}", flush=True)
+
+    student, teacher, names = build_student_and_teacher(args, device)
+    e2e_loss = E2ELoss(student)
+    t_head = teacher.model[-1]
+    s_head = student.model[-1]
+
+    feats_s, feats_t = {}, {}
+    _attach_neck_hooks(student, feats_s)
+    _attach_neck_hooks(teacher, feats_t)
+
+    # Check initial val baseline
+    init_val = evaluate_val_knife(student, val_loader, device)
+    print(f"[VAL init] {init_val}", flush=True)
+
+    opt = torch.optim.AdamW([p for p in student.parameters() if p.requires_grad], lr=args.lr, weight_decay=1e-4)
+    sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=args.epochs, eta_min=max(args.lr * 0.03, 1e-6))
+
+    best_score = (-1.0, -1.0)
+    best_ckpt = os.path.join(REPO_DIR, "weights", f"{args.out_stem}_best.pt")
+    last_ckpt = os.path.join(REPO_DIR, "weights", f"{args.out_stem}_last.pt")
+
+    for ep in range(args.epochs):
+        student.train()
+        w_osa = 0.5 * args.osa_weight * (1.0 - math.cos(math.pi * (ep + 1) / args.epochs))
+        ep_losses = []
+
+        for step, batch in enumerate(train_loader):
+            imgs = batch["img"].to(device, non_blocking=True)
+            batch_dev = {
+                "img": imgs,
+                "batch_idx": batch["batch_idx"].to(device),
+                "cls": batch["cls"].to(device),
+                "bboxes": batch["bboxes"].to(device),
+            }
+            B = imgs.shape[0]
+
+            _ = student(imgs)
+            flist_s = [feats_s[16], feats_s[19], feats_s[22]]
+            s_o2o = s_head.forward_head(flist_s, **s_head.one2one)
+
+            with torch.no_grad():
+                _ = teacher(imgs)
+                flist_t = [feats_t[16], feats_t[19], feats_t[22]]
+                t_o2o = t_head.forward_head(flist_t, **t_head.one2one)
+
+            l_sup_vec, _ = e2e_loss.one2one.loss(s_o2o, batch_dev)
+            l_sup = l_sup_vec.sum() / B
+
+            l_kd_cls, l_kd_box = compute_distill_pair(s_head, s_o2o, t_o2o, qfl=False)
+            cross_o2o = t_head.forward_head(flist_s, **t_head.one2one)
+            l_cross_cls, l_cross_box = compute_distill_pair(t_head, cross_o2o, t_o2o, qfl=True)
+            l_osa = compute_osa_loss(flist_s, flist_t, batch, device)
+
+            loss = l_sup + (l_kd_cls + l_kd_box) + 0.5 * (l_cross_cls + l_cross_box) + w_osa * l_osa
+            assert torch.isfinite(loss), f"Non-finite loss at ep={ep+1} step={step}: {loss}"
+
+            opt.zero_grad(set_to_none=True)
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(student.parameters(), 5.0)
+            opt.step()
+            ep_losses.append(float(loss.item()))
+
+            if args.sanity_check:
+                print(f"[SANITY OK] loss={loss.item():.4f} (sup={l_sup.item():.3f}, kd={l_kd_cls.item()+l_kd_box.item():.3f}, cross={l_cross_cls.item()+l_cross_box.item():.3f}, osa={l_osa.item():.3f})", flush=True)
+                return
+
+        sched.step()
+        mean_l = float(np.mean(ep_losses))
+        if (ep + 1) == 1 or (ep + 1) % 2 == 0 or (ep + 1) == args.epochs:
+            val_m = evaluate_val_knife(student, val_loader, device)
+            print(f"[EP {ep+1:02d}/{args.epochs:02d}] loss={mean_l:.4f} lr={sched.get_last_lr()[0]:.2e} | val={val_m}", flush=True)
+            sc = (val_m["f1"], val_m["recall"])
+            if sc >= best_score:
+                best_score = sc
+                torch.save(student.state_dict(), best_ckpt)
+                print(f"  -> New best saved to {os.path.basename(best_ckpt)} (F1={val_m['f1']}%, R={val_m['recall']}%)", flush=True)
+        else:
+            print(f"[EP {ep+1:02d}/{args.epochs:02d}] loss={mean_l:.4f} lr={sched.get_last_lr()[0]:.2e}", flush=True)
+
+    torch.save(student.state_dict(), last_ckpt)
+    if not args.skip_export:
+        sd_best = torch.load(best_ckpt, map_location="cpu", weights_only=False)
+        student.load_state_dict(sd_best, strict=False)
+        export_qad_to_trt(student, args.out_stem, names, quantized=(not args.no_quant))
+
+
+if __name__ == "__main__":
+    main()

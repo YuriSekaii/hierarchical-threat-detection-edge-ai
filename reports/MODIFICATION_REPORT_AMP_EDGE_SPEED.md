@@ -170,3 +170,53 @@ Commands run:
 - [`scripts/bench_step2_int8.py`](../scripts/bench_step2_int8.py)
 - [`src/engine_builder.py`](../src/engine_builder.py)
 - [`results/amp_edge_speed/step2a_int8_ptq.json`](../results/amp_edge_speed/step2a_int8_ptq.json)
+
+---
+
+## Step 2b — Stage 1 Mixed-Precision INT8 QAD (`E2ELoss.one2one` + OSA + CrossKD)
+
+### 1. Question
+Does fine-tuning from Step 2a's calibrated PTQ student (`stage1_repro846_kdgtclean_p250_int8ptq_calib.pt`) with a custom PyTorch QAD loop (`E2ELoss.one2one.loss` + CrossKD + OSA inverse-area feature distillation) further improve worst-take lab recall and Take 002 over Step 2a PTQ?
+
+### 2. What was implemented & run
+- Added [`scripts/train_stage1_qad.py`](../scripts/train_stage1_qad.py): custom PyTorch QAD trainer (bypassing `YOLO.train()` so ModelOpt quantizers and cloned `_amax` buffers stay intact).
+  - Trains for 20 epochs (`batch=16`, `AdamW lr=3e-5`, cosine decay to `1e-6`) on `data/stage1_negatives/lab_gt_clean/train.txt` (4,395 images; hard-guarded against `Ground_Truth` and `Take 002`), selecting best checkpoint on `val.txt` (350 images; best Epoch 2: `F1=88.00%, P=88.44%, R=87.56%`).
+  - Exports best checkpoint on CPU to explicit Q/DQ ONNX (`Q=147, DQ=147`) -> `modelopt.onnx.autocast(data_max=2048)` (`1163/1180` = `98.56%` FP16) -> `weights/stage1_repro846_kdgtclean_p250_int8qad.engine` (`39.28 MB`, `343` layers, `conv_in_dt={Int8: 65, Half: 37, Float: 0}`).
+
+Commands run:
+```powershell
+.\.venv\Scripts\python.exe -u scripts\train_stage1_qad.py --sanity-check
+.\.venv\Scripts\python.exe -u scripts\train_stage1_qad.py
+.\.venv\Scripts\python.exe -u scripts\bench_step2_int8.py --int8-engine weights\stage1_repro846_kdgtclean_p250_int8qad.engine --out-json results\amp_edge_speed\step2b_int8_qad.json
+```
+
+### 3. Results
+
+#### 3a. GT Confidence Sweep (`data/Ground_Truth_Dataset`, 715 images, `IoU=0.20`, `nms_iou=0.50`)
+
+| Model | Conf | Precision | Recall | F1 | OOD FP | With_Coat R | Without_Coat R | Pure GPU (ms / FPS) | E2E 1920x1440 (ms / FPS) |
+|---|---|---|---|---|---|---|---|---|---|
+| FP16 Baseline | 0.20 | 56.43% | 89.58% | 69.24% | 52 | 86.75% | 94.38% | 1.845 / 542.0 | 3.789 / 263.9 |
+| INT8 PTQ (Step 2a) | 0.20 | 56.15% | **91.25%** | 69.52% | 27 | **89.40%** | **94.38%** | 2.228 / 448.8 | 4.032 / 248.0 |
+| INT8 PTQ (Step 2a) | 0.22 | 58.40% | **91.25%** | 71.22% | 24 | **89.40%** | **94.38%** | — | — |
+| INT8 QAD (Step 2b) | 0.10 | 56.76% | 89.17% | 69.37% | 43 | 86.75% | 93.26% | — | — |
+| INT8 QAD (Step 2b) | 0.18 | 63.66% | 88.33% | 74.00% | 30 | 85.43% | 93.26% | — | — |
+| INT8 QAD (Step 2b) | 0.20 | **65.31%** | 87.08% | **74.64%** | **26** | 84.77% | 91.01% | 2.091 / 478.2 | 4.180 / 239.2 |
+
+#### 3b. Lab Holdout + Confusers (`crop_4_3` 1920x1440, every 3rd frame)
+
+| Model @ Conf | Nov 14 Knife Frame Mean / Min | Nov 14 Knife Win Mean / Min | Take 002 (Oct 31) | Phone 050 FA | Remote 056 FA |
+|---|---|---|---|---|---|
+| FP16 Baseline @ 0.20 | 37.19% / 3.61% | 51.22% / 3.96% | 77.28% | 3.61% | 5.28% |
+| INT8 PTQ @ 0.20 | **37.60%** / 3.09% | 51.56% / 1.58% | 76.13% | 3.09% | 5.28% |
+| INT8 QAD @ 0.20 | 35.66% / 1.80% | 50.10% / 1.58% | 73.37% | **1.80%** | **4.29%** |
+| INT8 QAD @ 0.10 | 37.32% / 2.06% | **51.58%** / 1.58% | 76.54% | **2.06%** | 5.28% |
+
+### 4. Step 2b Findings
+1. **QAD trades borderline recall for precision; Step 2a Entropy PTQ remains the best unpruned INT8 Stage 1 model:** INT8 QAD boosted GT Precision (`65.31%` vs `56.43%`), F1 (`74.64%` vs `69.24%`), and cut Phone 050 FA in half (`1.80%` vs `3.61%`), but shifted scores so `conf=0.10` is needed to approach baseline recall (`89.17%`). Step 2a Entropy PTQ at `conf=0.20–0.22` already achieves higher recall (`91.25%`) and lower OOD FP (`24–27` vs `52`) than FP16 without retraining.
+2. **Reusable QAD + OSA + CrossKD trainer verified:** `scripts/train_stage1_qad.py` ran cleanly with zero NaNs and exports clean INT8+FP16 TRT engines; we will reuse it in **Step 3** for structured pruning recovery.
+3. **What was not checked:** Jetson Orin Nano (`sm_87`) and Edge PC (RTX 3050) actual INT8 latencies.
+
+### 5. Files
+- [`scripts/train_stage1_qad.py`](../scripts/train_stage1_qad.py)
+- [`results/amp_edge_speed/step2b_int8_qad.json`](../results/amp_edge_speed/step2b_int8_qad.json)
