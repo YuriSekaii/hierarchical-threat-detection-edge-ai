@@ -19,6 +19,7 @@ import math
 import os
 import random
 import sys
+import time
 from types import SimpleNamespace
 
 import cv2
@@ -29,9 +30,12 @@ import torch.nn.functional as F
 from torch.utils.data import DataLoader, Dataset
 from torchvision.ops import nms as tv_nms
 from ultralytics import YOLO
+from ultralytics.cfg import get_cfg
 from ultralytics.data.augment import LetterBox
+from ultralytics.data.dataset import YOLODataset
 from ultralytics.utils.loss import E2ELoss
 from ultralytics.utils.metrics import bbox_iou
+from ultralytics.utils.torch_utils import ModelEMA
 
 import modelopt.onnx.autocast as moa
 import modelopt.torch.quantization as mtq
@@ -212,6 +216,7 @@ def compute_distill_pair(head_for_decode, pred_s, pred_t, qfl: bool = False):
 @torch.no_grad()
 def evaluate_val_knife(nn_model, val_loader, device, conf=0.20, iou_thresh=0.20):
     """Evaluate knife (class 1) P/R/F1 on lab_gt_clean/val.txt."""
+    was_training = nn_model.training
     nn_model.eval()
     head = nn_model.model[-1]
     prev_export = head.export
@@ -261,7 +266,8 @@ def evaluate_val_knife(nn_model, val_loader, device, conf=0.20, iou_thresh=0.20)
 
     head.export = prev_export
     head.shape = None
-    nn_model.train()
+    if was_training:
+        nn_model.train()
 
     prec = tp / (tp + fp) if (tp + fp) > 0 else 0.0
     rec = tp / (tp + fn) if (tp + fn) > 0 else 0.0
@@ -331,7 +337,6 @@ def export_qad_to_trt(nn_model, out_stem: str, names: dict, quantized: bool = Tr
 def build_student_and_teacher(args, device):
     teacher_yolo = YOLO(args.teacher_pt, task="detect")
     teacher = teacher_yolo.model.to(device).eval()
-    teacher.fuse()
     teacher.end2end = True
     for p in teacher.parameters():
         p.requires_grad = False
@@ -386,27 +391,51 @@ def main():
     parser.add_argument("--warmup-epochs", type=int, default=0)
     parser.add_argument("--use-o2m", action="store_true")
     parser.add_argument("--no-quant", action="store_true")
+    parser.add_argument("--device", type=str, default="cuda:0")
+    parser.add_argument("--use-yolo-aug", action="store_true")
+    parser.add_argument("--imgsz", type=int, default=640)
+    parser.add_argument("--close-mosaic", type=int, default=5)
+    parser.add_argument("--ema", action="store_true")
+    parser.add_argument("--save-metric", type=str, choices=["f1", "rf1"], default="f1")
     parser.add_argument("--sanity-check", action="store_true")
     parser.add_argument("--skip-export", action="store_true")
     args = parser.parse_args()
 
-    device = "cuda:0"
+    device = args.device
     torch.manual_seed(42)
     random.seed(42)
     np.random.seed(42)
 
     train_paths = _load_guarded_paths(TRAIN_TXT)
     val_paths = _load_guarded_paths(VAL_TXT)
-    train_ds = Stage1LetterboxDataset(train_paths, augment=True)
+    if args.use_yolo_aug:
+        hyp = get_cfg(overrides={"imgsz": args.imgsz, "mosaic": 1.0, "mixup": 0.1, "degrees": 15.0, "fliplr": 0.5})
+        train_ds = YOLODataset(
+            img_path=TRAIN_TXT,
+            imgsz=args.imgsz,
+            batch_size=args.batch_size,
+            augment=True,
+            hyp=hyp,
+            rect=False,
+            data={"names": {0: "hand_grip_knife", 1: "knife", 2: "phone"}},
+        )
+        for p in train_ds.im_files:
+            norm = p.replace("\\", "/").lower()
+            assert "ground_truth" not in norm, f"Forbidden test path: {p}"
+            assert "002_checkerboard" not in norm and "2026-10-31" not in norm, f"Forbidden Take 002 path: {p}"
+        train_loader = DataLoader(train_ds, batch_size=args.batch_size, shuffle=True, num_workers=0, collate_fn=YOLODataset.collate_fn)
+    else:
+        train_ds = Stage1LetterboxDataset(train_paths, augment=True)
+        train_loader = DataLoader(train_ds, batch_size=args.batch_size, shuffle=True, num_workers=0, collate_fn=collate_yolo_batch)
     val_ds = Stage1LetterboxDataset(val_paths, augment=False)
-    train_loader = DataLoader(train_ds, batch_size=args.batch_size, shuffle=True, num_workers=0, collate_fn=collate_yolo_batch)
     val_loader = DataLoader(val_ds, batch_size=args.batch_size, shuffle=False, num_workers=0, collate_fn=collate_yolo_batch)
 
     b0 = next(iter(train_loader))
-    assert torch.isfinite(b0["img"]).all() and (b0["bboxes"].numel() == 0 or (b0["bboxes"].min() >= 0.0 and b0["bboxes"].max() <= 1.0))
-    print(f"[DATA] train={len(train_ds)}, val={len(val_ds)}, b0_img={tuple(b0['img'].shape)}, b0_boxes={len(b0['bboxes'])}", flush=True)
+    assert torch.isfinite(b0["img"].float()).all() and (b0["bboxes"].numel() == 0 or (b0["bboxes"].min() >= 0.0 and b0["bboxes"].max() <= 1.0))
+    print(f"[DATA] train={len(train_ds)}, val={len(val_ds)}, yolo_aug={args.use_yolo_aug}, imgsz={args.imgsz}, b0_img={tuple(b0['img'].shape)}, b0_boxes={len(b0['bboxes'])}", flush=True)
 
     student, teacher, names = build_student_and_teacher(args, device)
+    ema = ModelEMA(student) if args.ema else None
     e2e_loss = E2ELoss(student)
     t_head = teacher.model[-1]
     s_head = student.model[-1]
@@ -416,7 +445,8 @@ def main():
     _attach_neck_hooks(teacher, feats_t)
 
     # Check initial val baseline
-    init_val = evaluate_val_knife(student, val_loader, device)
+    eval_model = ema.ema if ema is not None else student
+    init_val = evaluate_val_knife(eval_model, val_loader, device)
     print(f"[VAL init] {init_val}", flush=True)
 
     opt = torch.optim.AdamW([p for p in student.parameters() if p.requires_grad], lr=args.lr, weight_decay=1e-4)
@@ -436,12 +466,19 @@ def main():
     last_ckpt = os.path.join(REPO_DIR, "weights", f"{args.out_stem}_last.pt")
 
     for ep in range(args.epochs):
+        if args.use_yolo_aug and args.close_mosaic > 0 and ep == (args.epochs - args.close_mosaic):
+            train_ds = Stage1LetterboxDataset(train_paths, imgsz=(384, 640), augment=True)
+            train_loader = DataLoader(train_ds, batch_size=args.batch_size, shuffle=True, num_workers=0, collate_fn=collate_yolo_batch)
+            print(f"[CLOSE-MOSAIC] Switched to Stage1LetterboxDataset (384, 640) at epoch {ep+1}", flush=True)
+        ep_t0 = time.perf_counter()
         student.train()
         w_osa = 0.5 * args.osa_weight * (1.0 - math.cos(math.pi * (ep + 1) / args.epochs))
         ep_losses = []
 
         for step, batch in enumerate(train_loader):
             imgs = batch["img"].to(device, non_blocking=True)
+            if imgs.dtype == torch.uint8:
+                imgs = imgs.float() / 255.0
             batch_dev = {
                 "img": imgs,
                 "batch_idx": batch["batch_idx"].to(device),
@@ -459,17 +496,34 @@ def main():
                 flist_t = [feats_t[16], feats_t[19], feats_t[22]]
                 t_o2o = t_head.forward_head(flist_t, **t_head.one2one)
 
+            same_ch = all(fs.shape[1] == ft.shape[1] for fs, ft in zip(flist_s, flist_t))
+
             l_sup_vec, _ = e2e_loss.one2one.loss(s_o2o, batch_dev)
             l_sup = l_sup_vec.sum() / B
-            if args.use_o2m:
+            has_o2m = (
+                args.use_o2m
+                and bool(s_head.one2many.get("box_head"))
+                and bool(t_head.one2many.get("box_head"))
+            )
+            if has_o2m:
                 s_o2m = s_head.forward_head(flist_s, **s_head.one2many)
                 l_o2m_vec, _ = e2e_loss.one2many.loss(s_o2m, batch_dev)
                 l_sup = 0.5 * l_sup + 0.5 * (l_o2m_vec.sum() / B)
+                with torch.no_grad():
+                    t_o2m = t_head.forward_head(flist_t, **t_head.one2many)
+                l_kd_cls_o2o, l_kd_box_o2o = compute_distill_pair(s_head, s_o2o, t_o2o, qfl=False)
+                l_kd_cls_o2m, l_kd_box_o2m = compute_distill_pair(s_head, s_o2m, t_o2m, qfl=False)
+                l_kd_cls = 0.5 * l_kd_cls_o2o + 0.5 * l_kd_cls_o2m
+                l_kd_box = 0.5 * l_kd_box_o2o + 0.5 * l_kd_box_o2m
+            else:
+                l_kd_cls, l_kd_box = compute_distill_pair(s_head, s_o2o, t_o2o, qfl=False)
 
-            l_kd_cls, l_kd_box = compute_distill_pair(s_head, s_o2o, t_o2o, qfl=False)
-            cross_o2o = t_head.forward_head(flist_s, **t_head.one2one)
-            l_cross_cls, l_cross_box = compute_distill_pair(t_head, cross_o2o, t_o2o, qfl=True)
-            l_osa = compute_osa_loss(flist_s, flist_t, batch, device)
+            if same_ch:
+                cross_o2o = t_head.forward_head(flist_s, **t_head.one2one)
+                l_cross_cls, l_cross_box = compute_distill_pair(t_head, cross_o2o, t_o2o, qfl=True)
+                l_osa = compute_osa_loss(flist_s, flist_t, batch, device)
+            else:
+                l_cross_cls = l_cross_box = l_osa = torch.tensor(0.0, device=device)
 
             loss = (
                 args.sup_weight * l_sup
@@ -483,39 +537,44 @@ def main():
             loss.backward()
             torch.nn.utils.clip_grad_norm_(student.parameters(), 5.0)
             opt.step()
+            if ema is not None:
+                ema.update(student)
             ep_losses.append(float(loss.item()))
 
             if args.sanity_check:
-                print(f"[SANITY OK] loss={loss.item():.4f} (sup={l_sup.item():.3f}, kd={l_kd_cls.item()+l_kd_box.item():.3f}, cross={l_cross_cls.item()+l_cross_box.item():.3f}, osa={l_osa.item():.3f})", flush=True)
+                print(f"[SANITY OK] loss={loss.item():.4f} (sup={l_sup.item():.3f}, kd={l_kd_cls.item()+l_kd_box.item():.3f}, cross={l_cross_cls.item()+l_cross_box.item():.3f}, osa={l_osa.item():.3f}, same_ch={same_ch})", flush=True)
                 return
 
         sched.step()
+        ep_sec = time.perf_counter() - ep_t0
         mean_l = float(np.mean(ep_losses))
+        save_model = ema.ema if ema is not None else student
         if (ep + 1) == 1 or (ep + 1) % 2 == 0 or (ep + 1) == args.epochs:
-            val_m = evaluate_val_knife(student, val_loader, device)
-            print(f"[EP {ep+1:02d}/{args.epochs:02d}] loss={mean_l:.4f} lr={sched.get_last_lr()[0]:.2e} | val={val_m}", flush=True)
-            sc = (val_m["f1"], val_m["recall"])
+            val_m = evaluate_val_knife(save_model, val_loader, device)
+            print(f"[EP {ep+1:02d}/{args.epochs:02d}] ({ep_sec:.1f}s) loss={mean_l:.4f} lr={sched.get_last_lr()[0]:.2e} | val={val_m}", flush=True)
+            sc = (0.6 * val_m["recall"] + 0.4 * val_m["f1"], val_m["recall"]) if args.save_metric == "rf1" else (val_m["f1"], val_m["recall"])
             if sc >= best_score:
                 best_score = sc
                 if args.no_quant:
-                    torch.save({"model": _clean_copy_for_save(student), "names": names}, best_ckpt)
+                    torch.save({"model": _clean_copy_for_save(save_model), "names": names}, best_ckpt)
                 else:
-                    torch.save(student.state_dict(), best_ckpt)
+                    torch.save(save_model.state_dict(), best_ckpt)
                 print(f"  -> New best saved to {os.path.basename(best_ckpt)} (F1={val_m['f1']}%, R={val_m['recall']}%)", flush=True)
         else:
-            print(f"[EP {ep+1:02d}/{args.epochs:02d}] loss={mean_l:.4f} lr={sched.get_last_lr()[0]:.2e}", flush=True)
+            print(f"[EP {ep+1:02d}/{args.epochs:02d}] ({ep_sec:.1f}s) loss={mean_l:.4f} lr={sched.get_last_lr()[0]:.2e}", flush=True)
 
+    save_model = ema.ema if ema is not None else student
     if args.no_quant:
-        torch.save({"model": _clean_copy_for_save(student), "names": names}, last_ckpt)
+        torch.save({"model": _clean_copy_for_save(save_model), "names": names}, last_ckpt)
     else:
-        torch.save(student.state_dict(), last_ckpt)
+        torch.save(save_model.state_dict(), last_ckpt)
     if not args.skip_export:
         loaded = torch.load(best_ckpt, map_location="cpu", weights_only=False)
         if args.no_quant:
             exp_model = loaded["model"]
         else:
-            student.load_state_dict(loaded, strict=False)
-            exp_model = student
+            save_model.load_state_dict(loaded, strict=False)
+            exp_model = save_model
         export_qad_to_trt(exp_model, args.out_stem, names, quantized=(not args.no_quant))
 
 

@@ -310,3 +310,65 @@ Promoted **Step 2a Mixed-Precision INT8 Entropy PTQ** (`weights/stage1_repro846_
   - Lab Holdout `@0.22` (`eval_lab_holdout`): Nov 14 Knife Frame Mean `37.26%` (Min `2.84%`), Win Mean `51.33%` (Min `1.58%`), Take 002 `75.80%`, Phone 050 FA `2.84%`, Remote 056 FA `5.28%`
   - `.\.venv\Scripts\python.exe src\inference_production_pipeline.py --dry-run --backend tensorrt` -> `VERIFIED FUNCTIONAL` (`Conf=0.22`, `Engine=stage1_repro846_kdgtclean_p250_int8ptq.engine`, `120` frames)
   - `.\.venv\Scripts\python.exe src\inference_production_pipeline.py --dry-run --backend pytorch` -> `VERIFIED FUNCTIONAL` (`Conf=0.22`, `stage1_repro846_kdgtclean_p250.pt`, `120` frames)
+
+---
+
+## Controlled Re-Training: Matched Baseline Augmentations (`640x640` Mosaic + `384x640` Close-Mosaic + EMA)
+
+### 1. Question
+1. Did Step 2b (INT8 QAD v1) and Step 3 (`pruned30` v1) lose `Ground_Truth_Dataset` recall because `scripts/train_stage1_qad.py` omitted Ultralytics' `640x640` Mosaic/MixUp/15° rotation, `ModelEMA`, `one2many + one2one` heads, and (for pruning) the `YOLO26x` teacher?
+2. How much faster is `384x640`-only training than `640x640` Mosaic + `384x640` close-mosaic, and does `384x640`-only hurt generalization?
+
+### 2. What was implemented & run
+- Upgraded [`scripts/train_stage1_qad.py`](../scripts/train_stage1_qad.py): added `--device`, `--use-yolo-aug` (`YOLODataset` with `mosaic=1.0`, `mixup=0.1`, `degrees=15.0`, `fliplr=0.5`, HSV/scale/translate, `rect=False`), `--imgsz`, `--close-mosaic`, `--ema` (`ModelEMA`), `--save-metric rf1` (`0.6*R + 0.4*F1`), `one2many + one2one` distillation when heads are unfused, and channel-mismatch handling for `YOLO26x` teacher (`stage1_repro846_teachergtclean_p250.pt`).
+- Commands run:
+```powershell
+.\.venv\Scripts\python.exe -u scripts\train_stage1_qad.py --device cuda:0 --use-yolo-aug --imgsz 640 --close-mosaic 5 --ema --use-o2m --epochs 20 --batch-size 16 --lr 2e-5 --sup-weight 0.25 --kd-weight 2.0 --cross-weight 1.0 --osa-weight 0.5 --save-metric rf1 --out-stem stage1_repro846_kdgtclean_p250_int8qad_v2
+.\.venv\Scripts\python.exe -u scripts\train_stage1_qad.py --device cuda:0 --ema --use-o2m --epochs 20 --batch-size 16 --lr 2e-5 --sup-weight 0.25 --kd-weight 2.0 --cross-weight 1.0 --osa-weight 0.5 --save-metric rf1 --out-stem stage1_repro846_kdgtclean_p250_int8qad_v2_384only
+.\.venv\Scripts\python.exe -u scripts\train_stage1_qad.py --device cuda:1 --student-pt weights\stage1_repro846_kdgtclean_p250_pruned30_init.pt --teacher-pt weights\stage1_repro846_teachergtclean_p250.pt --no-quant --use-yolo-aug --imgsz 640 --close-mosaic 10 --ema --use-o2m --epochs 80 --warmup-epochs 3 --batch-size 16 --lr 1e-3 --sup-weight 1.0 --kd-weight 1.5 --save-metric rf1 --out-stem stage1_repro846_kdgtclean_p250_pruned30_v2
+.\.venv\Scripts\python.exe -u scripts\quantize_stage1_ptq.py --custom-ckpt weights\stage1_repro846_kdgtclean_p250_pruned30_v2_best.pt --out-stem stage1_repro846_kdgtclean_p250_pruned30_v2_int8ptq
+.\.venv\Scripts\python.exe -u scripts\train_stage1_qad.py --device cuda:0 --student-pt weights\stage1_repro846_kdgtclean_p250_pruned30_v2_best.pt --calib-ckpt weights\stage1_repro846_kdgtclean_p250_pruned30_v2_int8ptq_calib.pt --teacher-pt weights\stage1_repro846_teachergtclean_p250.pt --use-yolo-aug --imgsz 640 --close-mosaic 5 --ema --use-o2m --epochs 20 --batch-size 16 --lr 2e-5 --sup-weight 0.25 --kd-weight 2.0 --save-metric rf1 --out-stem stage1_repro846_kdgtclean_p250_pruned30_v2_int8qad
+.\.venv\Scripts\python.exe -u scripts\bench_step2_int8.py --int8-engine weights\stage1_repro846_kdgtclean_p250_int8qad_v2.engine --out-json results\amp_edge_speed\step2b_int8_qad_v2.json
+.\.venv\Scripts\python.exe -u scripts\bench_step2_int8.py --int8-engine weights\stage1_repro846_kdgtclean_p250_int8qad_v2_384only.engine --out-json results\amp_edge_speed\step2b_int8_qad_v2_384only.json
+.\.venv\Scripts\python.exe -u scripts\bench_step2_int8.py --int8-engine weights\stage1_repro846_kdgtclean_p250_pruned30_v2.engine --out-json results\amp_edge_speed\step3a_pruned_fp16_v2.json
+.\.venv\Scripts\python.exe -u scripts\bench_step2_int8.py --int8-engine weights\stage1_repro846_kdgtclean_p250_pruned30_v2_int8ptq.engine --out-json results\amp_edge_speed\step3b_pruned_int8_ptq_v2.json
+.\.venv\Scripts\python.exe -u scripts\bench_step2_int8.py --int8-engine weights\stage1_repro846_kdgtclean_p250_pruned30_v2_int8qad.engine --out-json results\amp_edge_speed\step3c_pruned_int8_qad_v2.json
+```
+
+### 3. Results
+
+#### 3a. Training Speed (`640x640` Mosaic vs `384x640`-Only, RTX 3090 `cuda:0`, `batch=16`, `num_workers=0`)
+- **`int8qad_v2` (`640x640` Mosaic Ep 1–15 + `384x640` close-mosaic Ep 16–20):** `~235s/ep` (`640x640` Mosaic), `~183s/ep` (`384x640` close-mosaic), ~74 min total training.
+- **`int8qad_v2_384only` (`384x640` letterbox only, Ep 1–20):** `~182s/ep` (~61 min total) — **`1.29×` faster per epoch** (on Windows `num_workers=0`, CPU JPEG decoding of `1920x1440`/`2560x1600` images dominates, limiting the theoretical `2.1×` compute speedup).
+
+#### 3b. Side-by-Side Quality & Inference Speed (`Ground_Truth_Dataset` 715 imgs, Lab Holdout, RTX 3090)
+
+| Model | Conf | GT P | GT R | GT F1 | OOD FP | With_Coat R | Lab Knife Mean / Win Min | Take 002 | Phone 050 / Remote 056 FA | Pure GPU (ms / FPS) | E2E `1920x1440` (ms / FPS) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| FP16 Baseline | 0.20 | 56.43% | 89.58% | 69.24% | 52 | 86.75% | 37.19% / 3.96% | 77.28% | 3.61% / 5.28% | 1.81–1.86 / 539–554 | 3.70–4.12 / 243–270 |
+| **Step 2a INT8 PTQ (current baseline)** | **0.22** | **58.40%** | **91.25%** | **71.22%** | **24** | **89.40%** | 37.26% / 1.58% | 75.80% | 2.84% / 5.28% | 2.228 / 448.8 | 4.032 / 248.0 |
+| Step 2b INT8 QAD v1 (`384` weak aug) | 0.20 | 65.31% | 87.08% | 74.64% | 26 | 84.77% | 35.66% / 1.58% | 73.37% | 1.80% / 4.29% | 2.091 / 478.2 | 4.180 / 239.2 |
+| **QAD v2 (`640` Mosaic + `384` close, EMA)** | **0.20** | 56.85% | **91.67%** | 70.18% | 49 | **90.07%** | 36.80% / **3.69%** | **76.72%** | **2.32%** / 5.61% | 2.240 / 446.4 | 4.334 / 230.7 |
+| QAD v2 (`640` Mosaic + `384` close, EMA) | 0.25 | 59.45% | 90.42% | 71.74% | 39 | 88.74% | 36.16% / 1.58% | 75.25% | 2.06% / 4.95% | 2.240 / 446.4 | 4.334 / 230.7 |
+| **QAD v2 (`384`-only, EMA)** | **0.20** | **60.22%** | **90.83%** | **72.43%** | 30 | **89.40%** | 36.93% / **3.43%** | 75.48% | **1.80%** / **4.29%** | 2.220 / 450.4 | 4.396 / 227.5 |
+| **QAD v2 (`384`-only, EMA)** | **0.22** | **61.82%** | **90.42%** | **73.43%** | **26** | **89.40%** | — | — | — | 2.220 / 450.4 | 4.396 / 227.5 |
+| Step 3a Pruned v1 FP16 (`-28.6%` MACs) | 0.20 | 59.77% | 63.75% | 61.69% | 13 | — | 35.09% / — | 66.05% | 1.03% / 0.99% | 1.758 / 568.8 | 4.023 / 248.6 |
+| **Pruned v2 FP16 (`640`+`26x` teacher)** | **0.20** | **74.26%** | **84.17%** | **78.91%** | **7** | 80.79% | **40.10%** / 0.00% | **78.06%** | 2.58% / 2.97% | **1.708 / 585.6** | **3.505 / 285.3** |
+| **Pruned v2 FP16 (`640`+`26x` teacher)** | **0.10** | **67.19%** | **88.75%** | **76.48%** | **19** | 84.11% | — | — | — | **1.708 / 585.6** | **3.505 / 285.3** |
+| Pruned v2 INT8 PTQ | 0.20 | 80.40% | 66.67% | 72.89% | 1 | 62.91% | 36.65% / 0.00% | 70.24% | 0.77% / 2.64% | 2.134 / 468.6 | 4.041 / 247.5 |
+| **Pruned v2 INT8 QAD** | **0.20** | **72.62%** | **79.58%** | **75.94%** | **7** | 76.16% | **38.70%** / 1.58% | 72.26% | **1.55% / 1.98%** | 2.212 / 452.0 | 4.150 / 240.9 |
+| Pruned v2 INT8 QAD | 0.10 | 65.71% | 85.42% | 74.28% | 19 | 80.79% | — | — | — | 2.212 / 452.0 | 4.150 / 240.9 |
+
+### 4. Findings
+1. **Fixing the training recipe cured QAD's recall drop:** Both `int8qad_v2` (`91.67%` R, highest of all models) and `int8qad_v2_384only` (`90.83%` R, `72.43%` F1, `1.80%` Phone FA at `@0.20`) beat QAD v1 (`87.08%` R) and recovered Lab Win Min (`3.43%–3.69%` vs `1.58%`).
+2. **`640x640` Mosaic + `384x640` close-mosaic vs `384x640`-only:** `640x640` Mosaic gives higher out-of-distribution recall (`91.67%` vs `90.83%`) and Take 002 (`76.72%` vs `75.48%`), whereas `384x640`-only trains `1.29×` faster (`182s/ep` vs `235s/ep`) and achieves higher precision/F1 (`72.43%` vs `70.18%` at `@0.20`, `73.43%` at `@0.22`) with fewer OOD FPs (`26–30` vs `49`).
+3. **Matched recipe + `YOLO26x` teacher rescued `-28.6%` MACs pruning (`pruned30_v2`):** GT Recall jumped **`+20.42%`** (`63.75% -> 84.17%` at `@0.20`; `88.75%` at `@0.10`) with **`78.91%` GT F1**, **`7` OOD FPs**, **`40.10%` Lab Knife Mean**, and **`1.08×` faster RTX 3090 speed** (`1.708 ms` GPU / `3.505 ms` E2E). Stacking INT8 QAD (`pruned30_v2_int8qad`) recovered `+12.91%` recall over pruned PTQ (`66.67% -> 79.58%`, `85.42%` at `@0.10`).
+4. **What was not checked:** Jetson Orin Nano (`sm_87`) and Edge PC (RTX 3050) timings; `int8qad_v2_384only @0.22` and `pruned30_v2 @0.10` lab holdout shares (bench script only ran `@0.20` and `@0.25`/`@0.22`).
+
+### 5. Files
+- [`scripts/train_stage1_qad.py`](../scripts/train_stage1_qad.py)
+- [`results/amp_edge_speed/step2b_int8_qad_v2.json`](../results/amp_edge_speed/step2b_int8_qad_v2.json)
+- [`results/amp_edge_speed/step2b_int8_qad_v2_384only.json`](../results/amp_edge_speed/step2b_int8_qad_v2_384only.json)
+- [`results/amp_edge_speed/step3a_pruned_fp16_v2.json`](../results/amp_edge_speed/step3a_pruned_fp16_v2.json)
+- [`results/amp_edge_speed/step3b_pruned_int8_ptq_v2.json`](../results/amp_edge_speed/step3b_pruned_int8_ptq_v2.json)
+- [`results/amp_edge_speed/step3c_pruned_int8_qad_v2.json`](../results/amp_edge_speed/step3c_pruned_int8_qad_v2.json)
