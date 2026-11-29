@@ -19,7 +19,13 @@ REPO_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if REPO_DIR not in sys.path:
     sys.path.insert(0, REPO_DIR)
 
-from src.stage1_detector import STAGE1_DEFAULT_CONF, STAGE1_DEFAULT_STEM, STAGE1_NMS_IOU, filter_knife_boxes
+from src.stage1_detector import (
+    STAGE1_DEFAULT_CONF,
+    STAGE1_DEFAULT_STEM,
+    STAGE1_DEFAULT_TRT_STEM,
+    STAGE1_NMS_IOU,
+    filter_knife_boxes,
+)
 
 GT_DATASET_DIR = os.path.join(REPO_DIR, "data", "Ground_Truth_Dataset")
 OUTPUT_ROOT = os.path.join(REPO_DIR, "results", "ground_truth_benchmark")
@@ -148,7 +154,7 @@ def validate_yolo_model(model_path, image_files, conf=STAGE1_DEFAULT_CONF, iou_t
 def main():
     import argparse
     parser = argparse.ArgumentParser(description="Stage 1 Ground Truth Evaluator")
-    parser.add_argument("--weights", type=str, default=os.path.join(REPO_DIR, "weights", f"{STAGE1_DEFAULT_STEM}.engine"),
+    parser.add_argument("--weights", type=str, default=os.path.join(REPO_DIR, "weights", f"{STAGE1_DEFAULT_TRT_STEM}.engine"),
                         help="Path to YOLO weights (.engine or .pt)")
     parser.add_argument("--conf", type=float, default=STAGE1_DEFAULT_CONF, help=f"Confidence threshold (default: {STAGE1_DEFAULT_CONF})")
     parser.add_argument("--imgsz", type=int, nargs="+", default=[384, 640], help="Inference resolution [H, W] (default: [384, 640])")

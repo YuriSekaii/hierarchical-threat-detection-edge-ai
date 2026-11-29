@@ -9,7 +9,7 @@ echo   MODE: NATIVE NVIDIA TENSORRT 11.3 (HIGH-PERFORMANCE INFERENCE)
 echo ===============================================================================
 echo.
 echo [INFO] Pipeline Stack:
-echo        - Stage 1: Distilled YOLO26s (TensorRT FP16/FP32 Engine, Hungarian NMS-Free)
+echo        - Stage 1: Distilled YOLO26s (Mixed-Precision INT8 PTQ TensorRT Engine, Hungarian NMS-Free)
 echo        - Stage 2a: YOLO26s-Pose + ByteTrack Actor Locking (TensorRT Engine)
 echo        - Stage 2b: Champion 2 Staircase Cascade (PoseConv3D T3 -^> DT3 -^> ST-GCN)
 echo        - Buffer:  In-Memory TurboJPEG Ring Buffer (~188.5 MB RAM)
@@ -127,7 +127,7 @@ echo.
 echo [LAUNCH] Starting TensorRT Surveillance Pipeline...
 echo [NOTE]   Any missing .engine models will auto-compile from .onnx on first run.
 echo.
-"%PY_BIN%" src/inference_production_pipeline.py --source 0 --aspect 4:3 --conf 0.20 --backend tensorrt %*
+"%PY_BIN%" src/inference_production_pipeline.py --source 0 --aspect 4:3 --conf 0.22 --backend tensorrt %*
 if %ERRORLEVEL% NEQ 0 goto :RUN_FAIL
 goto :END
 

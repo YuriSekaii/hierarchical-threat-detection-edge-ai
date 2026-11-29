@@ -2,9 +2,10 @@
 src/stage1_detector.py
 
 Component 2: Stage 1 Real-Time Handheld Weapon Detector (TensorRT / ONNX Accelerated).
-Runs Knowledge-Distilled YOLO26s (stage1_repro846_kdgtclean_p250) with knife class filtering and NMS IoU = 0.50.
+Runs Knowledge-Distilled YOLO26s (Mixed-Precision INT8 PTQ TensorRT: stage1_repro846_kdgtclean_p250_int8ptq;
+PyTorch eager fallback: stage1_repro846_kdgtclean_p250) with knife class filtering and NMS IoU = 0.50.
 Auto-compiles and loads native NVIDIA TensorRT .engine binary compiled from universal .onnx blueprint.
-Default operating point: Conf = 0.20, 384x640 input.
+Default operating point: Conf = 0.22, 384x640 input.
 Strict GPU enforcement (No CPU fallback).
 """
 
@@ -26,7 +27,9 @@ from src.engine_builder import ensure_engine, get_hardware_precision
 from src.gpu_preprocess import default_gpu_preprocess, letterbox_bgr_to_tensor, unletterbox_boxes
 
 STAGE1_DEFAULT_STEM = "stage1_repro846_kdgtclean_p250"
-STAGE1_DEFAULT_CONF = 0.20
+STAGE1_DEFAULT_TRT_STEM = "stage1_repro846_kdgtclean_p250_int8ptq"
+STAGE1_DEFAULT_TRT_ONNX = f"{STAGE1_DEFAULT_TRT_STEM}_fp16.onnx"
+STAGE1_DEFAULT_CONF = 0.22
 STAGE1_NMS_IOU = 0.50
 _WEAPON_CLASS_NAMES = {"knife", "weapon"}
 
@@ -137,11 +140,11 @@ class Stage1WeaponDetector:
             print(f"          -> Stage 1 Initialized (Conf={self.conf_threshold:.2f}, NMS={self.nms_iou:.2f}, PyTorch Eager)")
         else:
             # Determine engine & onnx paths
-            onnx_path = os.path.join(weights_dir, f"{STAGE1_DEFAULT_STEM}.onnx")
-            engine_path = weights_path or os.path.join(weights_dir, f"{STAGE1_DEFAULT_STEM}.engine")
+            onnx_path = os.path.join(weights_dir, STAGE1_DEFAULT_TRT_ONNX)
+            engine_path = weights_path or os.path.join(weights_dir, f"{STAGE1_DEFAULT_TRT_STEM}.engine")
 
             metadata = {
-                "description": "Distilled YOLO26s Weapon Detector (kdgtclean)",
+                "description": "Mixed-Precision INT8 PTQ Distilled YOLO26s Weapon Detector (kdgtclean_int8ptq)",
                 "author": "Ultralytics",
                 "date": "2026-11-26",
                 "version": "8.4.9",

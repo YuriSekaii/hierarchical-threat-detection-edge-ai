@@ -150,7 +150,8 @@ Commands run:
 | Model @ Conf | Nov 14 Knife Frame Mean / Min | Nov 14 Knife Win Mean / Min | Take 002 (Oct 31) | Phone 050 FA | Remote 056 FA |
 |---|---|---|---|---|---|
 | FP16 Baseline @ 0.20 | 37.19% / 3.61% | 51.22% / 3.96% | 77.28% | 3.61% | 5.28% |
-| INT8 PTQ @ 0.20 | **37.60%** / 3.09% | **51.56%** / 1.58% | 76.13% | **3.09%** | 5.28% |
+| INT8 PTQ @ 0.20 | **37.60%** / 3.09% | **51.56%** / 1.58% | 76.13% | 3.09% | 5.28% |
+| **INT8 PTQ @ 0.22 (promoted)** | **37.26%** / 2.84% | **51.33%** / 1.58% | 75.80% | **2.84%** | 5.28% |
 | INT8 PTQ @ 0.30 | 36.18% / 1.55% | 50.37% / 0.00% | 73.51% | 1.55% | 5.28% |
 
 #### 3e. Stage 2a Pose + ByteTrack Parity (150 frames, `2026-10-31/raw/002_checkerboard_142846.avi`)
@@ -289,3 +290,23 @@ Commands run:
 - [`scripts/bench_step2_int8.py`](../scripts/bench_step2_int8.py)
 - [`scripts/train_stage1_qad.py`](../scripts/train_stage1_qad.py)
 - [`scripts/prune_stage1_isomorphic.py`](../scripts/prune_stage1_isomorphic.py)
+
+---
+
+### Baseline Promotion (Step 2a INT8 Entropy PTQ @ 0.22)
+
+Promoted **Step 2a Mixed-Precision INT8 Entropy PTQ** (`weights/stage1_repro846_kdgtclean_p250_int8ptq.engine`, blueprint `weights/stage1_repro846_kdgtclean_p250_int8ptq_fp16.onnx`, `conf=0.22`, `nms_iou=0.50`, `384x640`) as the default Stage 1 TensorRT baseline for all future work, while preserving `weights/stage1_repro846_kdgtclean_p250.pt` as the PyTorch eager fallback (`--backend pytorch`) and keeping Stage 2a (`yolo26s-pose`) and Stage 2b in FP16.
+
+- **Files updated:**
+  - [`src/stage1_detector.py`](../src/stage1_detector.py) (`STAGE1_DEFAULT_TRT_STEM`, `STAGE1_DEFAULT_TRT_ONNX`, `STAGE1_DEFAULT_CONF = 0.22`)
+  - [`src/inference_production_pipeline.py`](../src/inference_production_pipeline.py) (`conf_threshold` and `--conf` default -> `STAGE1_DEFAULT_CONF`)
+  - [`scripts/validate_stage1_ground_truth.py`](../scripts/validate_stage1_ground_truth.py) (`--weights` default -> `STAGE1_DEFAULT_TRT_STEM.engine`)
+  - [`run_webcam_tensorrt.bat`](../run_webcam_tensorrt.bat) (`--conf 0.22`)
+  - [`AGENTS.md`](../AGENTS.md) (Standing constraint updated to new Stage 1 baseline)
+- **Verification after promotion:**
+  - `.\.venv\Scripts\python.exe -m py_compile src\stage1_detector.py src\inference_production_pipeline.py scripts\validate_stage1_ground_truth.py` -> exit `0`
+  - `.\.venv\Scripts\python.exe tests\test_gpu_preprocess.py` -> `4/4 OK`
+  - `.\.venv\Scripts\python.exe scripts\validate_stage1_ground_truth.py` (default args: `stage1_repro846_kdgtclean_p250_int8ptq.engine`, `Conf=0.22`) -> `Overall: Acc 75.79% | P 58.40% | R 91.25% | F1 71.22% | Spec 68.23% | TP=219, FP=156, FN=21, TN=335`, `OOD: FP=24, TN=96`
+  - Lab Holdout `@0.22` (`eval_lab_holdout`): Nov 14 Knife Frame Mean `37.26%` (Min `2.84%`), Win Mean `51.33%` (Min `1.58%`), Take 002 `75.80%`, Phone 050 FA `2.84%`, Remote 056 FA `5.28%`
+  - `.\.venv\Scripts\python.exe src\inference_production_pipeline.py --dry-run --backend tensorrt` -> `VERIFIED FUNCTIONAL` (`Conf=0.22`, `Engine=stage1_repro846_kdgtclean_p250_int8ptq.engine`, `120` frames)
+  - `.\.venv\Scripts\python.exe src\inference_production_pipeline.py --dry-run --backend pytorch` -> `VERIFIED FUNCTIONAL` (`Conf=0.22`, `stage1_repro846_kdgtclean_p250.pt`, `120` frames)
