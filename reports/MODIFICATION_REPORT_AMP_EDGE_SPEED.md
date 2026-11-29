@@ -396,3 +396,58 @@ Promoted **Step 2a Mixed-Precision INT8 Entropy PTQ** (`weights/stage1_repro846_
 **Proxy takeaway:** Even when Ampere Tensor Cores are saturated (`B=10`, `3.47×` throughput over `B=1`), **`pruned30_v2_fp16` (`1.09×` at `B=10`, `1.12×` at `B=1`)** is faster than both `fp16_baseline` and mixed-precision `int8_ptq` (`0.95×`, held back by Q/DQ Reformat layers around FP16-locked blocks), and beats `pruned30_v2_int8qad` (`1.07×`).
 
 - **Files:** [`scripts/bench_ampere_orin_proxy.py`](../scripts/bench_ampere_orin_proxy.py), [`results/amp_edge_speed/ampere_orin_proxy.json`](../results/amp_edge_speed/ampere_orin_proxy.json)
+
+---
+
+## Stage 2a Speed Optimization & Quality Benchmark (`yolo26s-pose` vs Nano, Pruned, INT8 PTQ/QAD)
+
+### 1. Question
+Can Stage 2a (`yolo26s-pose`, `384x640`, currently FP16) be accelerated via (1) official `yolo26n-pose` FP16, (2) DepGraph isomorphic pruning (`-25.7%` MACs, `round_to=32`) + Pose KD, or (3) Mixed-Precision INT8 QAD + Pose KD without degrading ByteTrack stability or downstream Stage 2b 3-model cascade (`pc3d_tier3 -> pc3d_dt3 -> stgcn`) accuracy?
+
+### 2. What was implemented & run
+- **Official Nano FP16 (`yolo26n-pose.engine`):** Exported `yolo26n-pose.pt` (`3.070G` MACs, `3.679M` params) to static `(1, 3, 384, 640)` ONNX (`(1, 300, 57)`) and compiled `weights/yolo26n-pose.engine` (`47.46 MB`).
+- **Isomorphic Pruning + Pose KD (`yolo26s-pose_pruned30.engine`):** Extended [`scripts/prune_stage1_isomorphic.py`](../scripts/prune_stage1_isomorphic.py) with `--task pose`, pruned `yolo26s-pose` (`ratio=0.18`, `round_to=32`, MACs `8.723G -> 6.481G` `-25.7%`, Params `11.809M -> 8.963M` `-24.1%`), and distilled for 30 epochs on `6,855` zero-leakage images (`4,395` `lab_gt_clean/train.txt` + `2,460` cached frames from `Cut-Down`/`Stab`/`Thrust`/`False Detected Clip`) via [`scripts/train_stage2a_pose_kd.py`](../scripts/train_stage2a_pose_kd.py) (Val `detR=100.00%`, `iou=0.9807`, `kpt_med=1.73 px`).
+- **INT8 QAD + Pose KD (`yolo26s-pose_int8qad.engine`):** Distilled from `weights/yolo26s-pose_int8ptq_calib.pt` for 15 epochs (Val `detR=100.00%`, `iou=0.9875`, `kpt_med=0.99 px`, `46.96 MB`, `70` fused Q-Convs, `124` Reformat layers).
+- **Benchmark:** [`scripts/bench_stage2a_speed.py`](../scripts/bench_stage2a_speed.py) evaluated all 5 engines on RTX 3090 `B=1` / E2E `1920x1440` / `B=10` proxy, Take 002 parity, `data/Validate` (`145` `>=50`-frame `.mp4`s and `72`-video `ActionDataset` subset), and `2026-10-31/segments` (`59` clips) through `Stage2bStaircaseEngine` (`pc3d_tier3 -> pc3d_dt3 -> stgcn`, Champion 2 TensorRT FP16).
+
+Commands run:
+```powershell
+.\.venv\Scripts\python.exe -u scripts\prune_stage1_isomorphic.py --task pose --weights weights\yolo26s-pose.pt --out weights\yolo26s-pose_pruned30_init.pt --target-min 0.25 --target-max 0.30
+.\.venv\Scripts\python.exe -u scripts\train_stage2a_pose_kd.py --device cuda:0 --no-quant --student-pt weights\yolo26s-pose_pruned30_init.pt --out-stem yolo26s-pose_pruned30 --epochs 30 --warmup-epochs 3 --batch-size 16 --lr 5e-4 --ema
+.\.venv\Scripts\python.exe -u scripts\train_stage2a_pose_kd.py --device cuda:1 --calib-ckpt weights\yolo26s-pose_int8ptq_calib.pt --out-stem yolo26s-pose_int8qad --epochs 15 --warmup-epochs 1 --batch-size 16 --lr 2e-5 --ema
+.\.venv\Scripts\python.exe -u scripts\bench_stage2a_speed.py
+```
+
+### 3. Results
+
+#### 3a. Complexity, Latency (`RTX 3090`), and Ampere `B=10` Proxy
+
+| Engine | MACs (G) / Params (M) | Size (MB) / Reformat | `B=1` Raw (ms / FPS / vs S) | E2E `1920x1440` (ms / FPS) | `B=10` Proxy (ms / Agg FPS / vs S / Est. Orin*) |
+|---|---|---|---|---|---|
+| **`yolo26s-pose` (FP16 base)** | 8.723 / 11.809 | 70.37 / 74 | 1.693 / 590.5 / 1.00× | 3.938 / 253.9 | 5.294 / 1888.8 / 1.00× / ~14.4 ms |
+| **`yolo26n-pose` (Nano FP16)** | **3.070 / 3.679** | 47.46 / 147 | 2.017 / 495.9 / 0.84× | 4.464 / 224.0 | **3.322 / 3010.4 / 1.59× / ~9.0 ms** |
+| **`yolo26s-pose_pruned30` (FP16)** | 6.481 / 8.963 | 64.09 / 113 | **1.690 / 591.6 / 1.00×** | 4.124 / 242.5 | **4.744 / 2108.0 / 1.12× / ~12.9 ms** |
+| `yolo26s-pose_int8ptq` (INT8 PTQ) | 8.723 / 11.809 | 47.14 / 190 | 2.224 / 449.7 / 0.76× | 5.182 / 193.0 | 5.459 / 1831.8 / 0.97× / ~14.9 ms |
+| `yolo26s-pose_int8qad` (INT8 QAD) | 8.723 / 11.809 | **46.96** / 124 | 1.953 / 512.2 / 0.87× | 4.931 / 202.8 | 5.529 / 1808.7 / 0.96× / ~15.0 ms |
+
+#### 3b. Take 002 Parity & Downstream Stage 2b Three-Model Cascade (`pc3d_tier3 -> pc3d_dt3 -> stgcn`)
+
+| Engine | Take 002 (300f) IDs/Sw / IoU / Kpt Med (px) | `Validate` 72-Subset (P / R / F1 / Acc) | `Validate` All 145 (P / R / F1 / Acc) | Lab 59 Segs (AR / FA / Norm Drift) |
+|---|---|---|---|---|
+| **`yolo26s-pose` (FP16 base)** | 1 / 0 / 1.000 / 0.00 | 82.76% / 72.73% / 77.42% / 80.56% | 92.54% / 59.62% / 72.51% / 67.59% | 0.00% / 7.14% / 0.000 |
+| **`yolo26n-pose` (Nano FP16)** | **1 / 0** / 0.974 / 6.49 | **85.71% / 72.73% / 78.69% / 81.94%** | **93.85% / 58.65% / 72.19% / 67.59%** | 3.23% / 7.14% / **0.030** |
+| `yolo26s-pose_pruned30` (FP16) | **1 / 0** / 0.978 / 6.34 | 84.62% / 66.67% / 74.58% / 79.17% | 93.85% / 58.65% / 72.19% / 67.59% | 0.00% / 14.29% / 0.827 |
+| `yolo26s-pose_int8ptq` (INT8 PTQ) | 1 / 0 / 0.937 / 16.27 | 80.00% / 24.24% / 37.21% / 62.50% | 76.47% / 12.50% / 21.49% / 34.48% | 0.00% / 10.71% / 0.512 |
+| **`yolo26s-pose_int8qad` (INT8 QAD)** | 2 / 2 / **0.987 / 3.29** | **92.31% / 72.73% / 81.36% / 84.72%** | **96.92% / 60.58% / 74.56% / 70.34%** | 0.00% / 10.71% / 0.833 |
+
+### 4. Stage 2a Findings
+1. **`yolo26n-pose` (FP16) is the strongest edge speed-up candidate (`1.59×` compute-bound `B=10` speedup, `-64.8%` MACs):** It preserves `0` ID switches on Take 002, `0.030` torso-normalized keypoint drift, and slightly beats `yolo26s-pose` on the 72-video `Validate` Stage 2b cascade (`78.69%` vs `77.42%` F1; `72.19%` vs `72.51%` across all 145 videos).
+2. **`yolo26s-pose_pruned30` (`-25.7%` MACs, FP16)** achieves `1.12×` `B=10` speedup and matches `yolo26n-pose` on all 145 `Validate` videos (`72.19%` F1) while trailing slightly on the 72-video subset (`74.58%` F1).
+3. **Pose INT8 QAD (`yolo26s-pose_int8qad`) completely cured INT8 PTQ's Stage 2b collapse:** PTQ (`16.27 px` drift) crushed Stage 2b recall (`59.62% -> 12.50%`), whereas QAD reduced Take 002 drift to `3.29 px` and achieved the highest Stage 2b F1 (`81.36%` on 72-subset, `74.56%` on 145 videos), though Reformat overhead keeps it at `0.96×` at `B=10` on RTX 3090.
+4. **What was not checked:** Real RTX 3050 Edge PC and Jetson Orin Nano (`sm_87`) latencies; production default in `src/stage2a_pose_tracker.py` remains untouched (`yolo26s-pose.engine`).
+
+### 5. Files
+- [`scripts/prune_stage1_isomorphic.py`](../scripts/prune_stage1_isomorphic.py)
+- [`scripts/train_stage2a_pose_kd.py`](../scripts/train_stage2a_pose_kd.py)
+- [`scripts/bench_stage2a_speed.py`](../scripts/bench_stage2a_speed.py)
+- [`results/amp_edge_speed/stage2a_speed_bench.json`](../results/amp_edge_speed/stage2a_speed_bench.json)

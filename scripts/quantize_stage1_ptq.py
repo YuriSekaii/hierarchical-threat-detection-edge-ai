@@ -249,6 +249,7 @@ def run_ptq(
     lock_p3: bool = False,
     load_calib: str = None,
     device: str = "cuda:0",
+    workspace_gb: float = 1.0,
 ):
     weights_dir = os.path.join(REPO_DIR, "weights")
     fp32_onnx = os.path.join(weights_dir, f"{out_stem}_fp32.onnx")
@@ -344,7 +345,7 @@ def run_ptq(
         onnx_path=fp16_onnx,
         engine_path=engine_path,
         metadata=metadata,
-        workspace_gb=1.0,
+        workspace_gb=workspace_gb,
     )
     profile = inspect_engine_layers(engine_path)
     return {
@@ -363,16 +364,17 @@ def main():
     parser.add_argument("--load-calib", type=str, default=None, help="Reuse saved calibrated state_dict")
     parser.add_argument("--custom-ckpt", type=str, default=None, help="Custom .pt checkpoint (e.g. pruned model)")
     parser.add_argument("--out-stem", type=str, default=None, help="Output stem in weights/")
+    parser.add_argument("--workspace-gb", type=float, default=1.0, help="TensorRT builder workspace limit (GB)")
     args = parser.parse_args()
 
     if args.pose:
         pt = args.custom_ckpt or os.path.join(REPO_DIR, "weights", "yolo26s-pose.pt")
         stem = args.out_stem or "yolo26s-pose_int8ptq"
-        res = run_ptq(pt, stem, task="pose", n_calib=min(args.n_calib, 500), lock_p3=args.lock_p3, load_calib=args.load_calib)
+        res = run_ptq(pt, stem, task="pose", n_calib=min(args.n_calib, 500), lock_p3=args.lock_p3, load_calib=args.load_calib, workspace_gb=args.workspace_gb)
     else:
         pt = args.custom_ckpt or os.path.join(REPO_DIR, "weights", "stage1_repro846_kdgtclean_p250.pt")
         stem = args.out_stem or ("stage1_repro846_kdgtclean_p250_int8ptq" + ("_lockp3" if args.lock_p3 else ""))
-        res = run_ptq(pt, stem, task="detect", n_calib=args.n_calib, lock_p3=args.lock_p3, load_calib=args.load_calib)
+        res = run_ptq(pt, stem, task="detect", n_calib=args.n_calib, lock_p3=args.lock_p3, load_calib=args.load_calib, workspace_gb=args.workspace_gb)
     print(json.dumps(res, indent=2))
 
 

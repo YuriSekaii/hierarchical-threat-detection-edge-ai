@@ -86,7 +86,11 @@ class _TraceWrap(nn.Module):
 
     def forward(self, x: torch.Tensor):
         o = self.net(x)
-        return (o["boxes"], o["scores"], *o["feats"]) if isinstance(o, dict) else o
+        if isinstance(o, dict):
+            if "kpts" in o:
+                return (o["boxes"], o["scores"], o["kpts"], o["kpts_sigma"], *o["feats"])
+            return (o["boxes"], o["scores"], *o["feats"])
+        return o
 
 
 def prune_model(base_model: nn.Module, ratio: float, example_inputs: torch.Tensor):
@@ -129,7 +133,14 @@ def prune_model(base_model: nn.Module, ratio: float, example_inputs: torch.Tenso
     return m
 
 
-def verify_pruned_model(m: nn.Module, example_inputs: torch.Tensor, tmp_onnx: str, orig_out_ch: dict):
+def verify_pruned_model(
+    m: nn.Module,
+    example_inputs: torch.Tensor,
+    tmp_onnx: str,
+    orig_out_ch: dict,
+    task: str = "detect",
+    expected_shapes: dict = None,
+):
     non_mult32 = []
     for name, mod in m.named_modules():
         if isinstance(mod, nn.Conv2d):
@@ -149,7 +160,8 @@ def verify_pruned_model(m: nn.Module, example_inputs: torch.Tensor, tmp_onnx: st
     m.model[-1].export = False
     out_tr = m(example_inputs)
     assert isinstance(out_tr, dict) and "one2many" in out_tr and "one2one" in out_tr
-    expected_shapes = {16: (1, 128, 48, 80), 19: (1, 256, 24, 40), 22: (1, 512, 12, 20)}
+    if expected_shapes is None:
+        expected_shapes = {16: (1, 128, 48, 80), 19: (1, 256, 24, 40), 22: (1, 512, 12, 20)}
     assert feats == expected_shapes, f"Unexpected neck exit shapes: {feats} != {expected_shapes}"
     for h in handles:
         h.remove()
@@ -164,7 +176,8 @@ def verify_pruned_model(m: nn.Module, example_inputs: torch.Tensor, tmp_onnx: st
     head.shape = None
     with torch.no_grad():
         out_ev = m(example_inputs)
-    assert tuple(out_ev.shape) == (1, 300, 6), f"Unexpected eval output shape: {out_ev.shape}"
+    expected_dim = 57 if task == "pose" else 6
+    assert tuple(out_ev.shape) == (1, 300, expected_dim), f"Unexpected eval output shape: {out_ev.shape}"
 
     with torch.no_grad():
         torch.onnx.export(m, example_inputs, tmp_onnx, opset_version=17, input_names=["images"], output_names=["output0"])
@@ -181,9 +194,10 @@ def main():
     parser.add_argument("--out", type=str, default=os.path.join(REPO_DIR, "weights", "stage1_repro846_kdgtclean_p250_pruned30_init.pt"))
     parser.add_argument("--target-min", type=float, default=0.25)
     parser.add_argument("--target-max", type=float, default=0.30)
+    parser.add_argument("--task", type=str, choices=["detect", "pose"], default="detect")
     args = parser.parse_args()
 
-    yolo = YOLO(args.weights, task="detect")
+    yolo = YOLO(args.weights, task=args.task)
     base_model = yolo.model.cpu().float().eval()
     names = yolo.names if isinstance(yolo.names, dict) else dict(enumerate(yolo.names))
     example_inputs = torch.randn(1, 3, 384, 640)
@@ -208,8 +222,17 @@ def main():
     print(f"[SELECTED] ratio={ratio:.2f}, MACs={macs/1e9:.3f}G (-{cut*100:.1f}%), Params={params/1e6:.3f}M (-{pcut*100:.1f}%)", flush=True)
 
     orig_out_ch = {n: mod.out_channels for n, mod in base_model.named_modules() if isinstance(mod, nn.Conv2d)}
+    orig_neck_shapes = {}
+    neck_hooks = [
+        base_model.model[idx].register_forward_hook(lambda _m, _i, out, k=idx: orig_neck_shapes.__setitem__(k, tuple(out.shape)))
+        for idx in (16, 19, 22)
+    ]
+    with torch.no_grad():
+        base_model(example_inputs)
+    for h in neck_hooks:
+        h.remove()
     tmp_onnx = args.out.replace(".pt", "_tmp_check.onnx")
-    verify_pruned_model(pruned, example_inputs, tmp_onnx, orig_out_ch)
+    verify_pruned_model(pruned, example_inputs, tmp_onnx, orig_out_ch, task=args.task, expected_shapes=orig_neck_shapes)
     print("[VERIFY] round_to=32, neck shapes, train/eval forward, and CPU ONNX export all OK!", flush=True)
 
     torch.save(

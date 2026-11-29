@@ -275,7 +275,7 @@ def evaluate_val_knife(nn_model, val_loader, device, conf=0.20, iou_thresh=0.20)
     return {"precision": round(prec * 100, 2), "recall": round(rec * 100, 2), "f1": round(f1 * 100, 2), "tp": tp, "fp": fp, "fn": fn}
 
 
-def export_qad_to_trt(nn_model, out_stem: str, names: dict, quantized: bool = True):
+def export_qad_to_trt(nn_model, out_stem: str, names: dict, quantized: bool = True, workspace_gb: float = 1.0):
     weights_dir = os.path.join(REPO_DIR, "weights")
     fp32_onnx = os.path.join(weights_dir, f"{out_stem}_fp32.onnx")
     fp16_onnx = os.path.join(weights_dir, f"{out_stem}_fp16.onnx")
@@ -329,7 +329,7 @@ def export_qad_to_trt(nn_model, out_stem: str, names: dict, quantized: bool = Tr
         "names": names,
         "end2end": True,
     }
-    build_engine_from_onnx(onnx_path=fp16_onnx, engine_path=engine_path, metadata=metadata, workspace_gb=1.0)
+    build_engine_from_onnx(onnx_path=fp16_onnx, engine_path=engine_path, metadata=metadata, workspace_gb=workspace_gb)
     profile = inspect_engine_layers(engine_path)
     return engine_path, profile
 
@@ -399,6 +399,7 @@ def main():
     parser.add_argument("--save-metric", type=str, choices=["f1", "rf1"], default="f1")
     parser.add_argument("--sanity-check", action="store_true")
     parser.add_argument("--skip-export", action="store_true")
+    parser.add_argument("--workspace-gb", type=float, default=1.0)
     args = parser.parse_args()
 
     device = args.device
@@ -575,7 +576,7 @@ def main():
         else:
             save_model.load_state_dict(loaded, strict=False)
             exp_model = save_model
-        export_qad_to_trt(exp_model, args.out_stem, names, quantized=(not args.no_quant))
+        export_qad_to_trt(exp_model, args.out_stem, names, quantized=(not args.no_quant), workspace_gb=args.workspace_gb)
 
 
 if __name__ == "__main__":
