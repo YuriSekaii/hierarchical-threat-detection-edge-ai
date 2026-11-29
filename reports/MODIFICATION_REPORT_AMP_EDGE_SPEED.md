@@ -372,3 +372,27 @@ Promoted **Step 2a Mixed-Precision INT8 Entropy PTQ** (`weights/stage1_repro846_
 - [`results/amp_edge_speed/step3a_pruned_fp16_v2.json`](../results/amp_edge_speed/step3a_pruned_fp16_v2.json)
 - [`results/amp_edge_speed/step3b_pruned_int8_ptq_v2.json`](../results/amp_edge_speed/step3b_pruned_int8_ptq_v2.json)
 - [`results/amp_edge_speed/step3c_pruned_int8_qad_v2.json`](../results/amp_edge_speed/step3c_pruned_int8_qad_v2.json)
+
+---
+
+### Ampere Compute-Saturation Proxy (`batch=10` on RTX 3090 ≈ `32.8` TC/img Orin Nano Proxy)
+
+- **Why `batch=10` instead of 10 CUDA streams:** Initial multi-stream `S=10` testing on Windows WDDM serialized across streams (`595.4 -> 627.7 FPS`, `1.05×`), so we built static `batch=10` engines (`328` Tensor Cores / `10` = `32.8` TCs/image ≈ Jetson Orin Nano's `32` TCs at `batch=1`) in `results/amp_edge_speed/proxy_b10/` (leaving `weights/` untouched) via [`scripts/bench_ampere_orin_proxy.py`](../scripts/bench_ampere_orin_proxy.py).
+- **Command run:**
+```powershell
+.\.venv\Scripts\python.exe -u scripts\bench_ampere_orin_proxy.py
+```
+
+| Model | `B=1` RTX 3090 (ms / FPS / vs FP16) | `B=10` Compute-Bound `~32.8 TC/img` (batch ms / per-img ms / Agg FPS / vs FP16 / Est. Orin ms*) |
+|---|---|---|
+| `fp16_baseline` | 1.723 ms / 580.5 / 1.00× | 4.965 ms / 0.497 ms / 2014.0 / **1.00×** / ~13.5 ms |
+| `int8_ptq` | 1.953 ms / 512.0 / 0.88× | 5.209 ms / 0.521 ms / 1919.7 / **0.95×** / ~14.2 ms |
+| **`pruned30_v2_fp16`** | **1.539 ms / 649.6 / 1.12×** | **4.538 ms / 0.454 ms / 2203.6 / 1.09× / ~12.3 ms** |
+| `pruned30_v2_int8qad` | 1.991 ms / 502.2 / 0.86× | 4.639 ms / 0.464 ms / 2155.7 / **1.07×** / ~12.6 ms |
+| `stage2a_pose_fp16` | 1.635 ms / 611.5 / 1.05× | 5.580 ms / 0.558 ms / 1792.0 / **0.89×** / ~15.2 ms |
+
+*\*`Est. Orin ms` is a rough clock-ratio scaling (`1700 / 625 MHz`) from `B=10` batch ms; it does not model Orin Nano's `68 GB/s` LPDDR5 bandwidth or TRT 10.7–10.16 `batch=1` launch overhead.*
+
+**Proxy takeaway:** Even when Ampere Tensor Cores are saturated (`B=10`, `3.47×` throughput over `B=1`), **`pruned30_v2_fp16` (`1.09×` at `B=10`, `1.12×` at `B=1`)** is faster than both `fp16_baseline` and mixed-precision `int8_ptq` (`0.95×`, held back by Q/DQ Reformat layers around FP16-locked blocks), and beats `pruned30_v2_int8qad` (`1.07×`).
+
+- **Files:** [`scripts/bench_ampere_orin_proxy.py`](../scripts/bench_ampere_orin_proxy.py), [`results/amp_edge_speed/ampere_orin_proxy.json`](../results/amp_edge_speed/ampere_orin_proxy.json)
