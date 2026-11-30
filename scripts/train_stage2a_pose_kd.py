@@ -320,7 +320,11 @@ def build_student_and_teacher(args, device):
         student = student.to(device).float()
         student.end2end = True
     else:
-        student = YOLO(args.student_pt, task="pose").model.to(device).eval()
+        ckpt = torch.load(args.student_pt, map_location=device, weights_only=False)
+        if isinstance(ckpt, dict) and "model" in ckpt and "train_args" not in ckpt:
+            student = ckpt["model"].to(device).float().eval()
+        else:
+            student = YOLO(args.student_pt, task="pose").model.to(device).eval()
         student.fuse()
         student.end2end = True
         mtq.quantize(student, build_entropy_int8_config(), forward_loop=None)
@@ -387,10 +391,37 @@ def main():
     s_head = student.model[-1]
     t_head = teacher.model[-1]
     has_o2m = bool(s_head.one2many.get("box_head")) and bool(t_head.one2many.get("box_head"))
-    print(f"[INIT] out_stem={args.out_stem}, no_quant={args.no_quant}, has_o2m={has_o2m}, ema={args.ema}", flush=True)
 
-    params = [p for p in student.parameters() if p.requires_grad]
-    optimizer = torch.optim.AdamW(params, lr=args.lr, weight_decay=1e-4)
+    with torch.no_grad():
+        dummy_probe = torch.zeros(1, 3, 384, 640, device=device)
+        student.eval()
+        teacher.eval()
+        _ = student(dummy_probe)
+        _ = teacher(dummy_probe)
+        s_chs = [int(s_feats_dict[k].shape[1]) for k in (16, 19, 22)]
+        t_chs = [int(t_feats_dict[k].shape[1]) for k in (16, 19, 22)]
+        s_feats_dict.clear()
+        t_feats_dict.clear()
+
+    adapters = (
+        torch.nn.ModuleList([torch.nn.Conv2d(sc, tc, 1, bias=False) for sc, tc in zip(s_chs, t_chs)]).to(device)
+        if s_chs != t_chs
+        else None
+    )
+    print(
+        f"[INIT] out_stem={args.out_stem}, no_quant={args.no_quant}, has_o2m={has_o2m}, ema={args.ema}, "
+        f"s_chs={s_chs}, t_chs={t_chs}, use_adapters={adapters is not None}",
+        flush=True,
+    )
+
+    student_params = [p for p in student.parameters() if p.requires_grad]
+    param_groups = [{"params": student_params, "lr": args.lr}]
+    all_params = list(student_params)
+    if adapters is not None:
+        ad_params = list(adapters.parameters())
+        param_groups.append({"params": ad_params, "lr": max(args.lr, 1e-3)})
+        all_params.extend(ad_params)
+    optimizer = torch.optim.AdamW(param_groups, weight_decay=1e-4)
     total_steps = max(len(train_loader) * args.epochs, 1)
     warmup_steps = len(train_loader) * args.warmup_epochs
     scheduler = torch.optim.lr_scheduler.LambdaLR(
@@ -435,16 +466,17 @@ def main():
                 loss_o2m, _ = _pose_head_kd_loss(s_o2m, t_o2m)
                 loss_kd = loss_kd + 0.5 * loss_o2m
 
-            c_o2o = t_head.forward_head(s_feats, **t_head.one2one)
+            adapted_s_feats = [ad(sf) for ad, sf in zip(adapters, s_feats)] if adapters is not None else s_feats
+            c_o2o = t_head.forward_head(adapted_s_feats, **t_head.one2one)
             loss_cross, _ = _pose_head_kd_loss(c_o2o, t_o2o)
-            loss_feat = sum(F.mse_loss(sf, tf) for sf, tf in zip(s_feats, t_feats)) / len(s_feats)
+            loss_feat = sum(F.mse_loss(asf, tf) for asf, tf in zip(adapted_s_feats, t_feats)) / len(t_feats)
 
             loss = args.kd_weight * loss_kd + args.cross_weight * loss_cross + args.feat_weight * loss_feat
             assert torch.isfinite(loss), f"Non-finite loss at epoch {epoch} step {step}: {loss}"
 
             optimizer.zero_grad(set_to_none=True)
             loss.backward()
-            torch.nn.utils.clip_grad_norm_(params, max_norm=10.0)
+            torch.nn.utils.clip_grad_norm_(all_params, max_norm=10.0)
             if args.sanity_check and step == 0:
                 bb_grad = sum(float(p.grad.abs().mean()) for n, p in student.named_parameters() if "model.2." in n and p.grad is not None)
                 hd_grad = sum(float(p.grad.abs().mean()) for n, p in student.named_parameters() if "model.23." in n and p.grad is not None)
@@ -474,8 +506,11 @@ def main():
         if val_metrics["score"] < best_score:
             best_score = val_metrics["score"]
             if args.no_quant:
+                save_m = copy.deepcopy(eval_model).cpu()
+                for mod in save_m.modules():
+                    mod._forward_hooks.clear()
                 torch.save(
-                    {"model": copy.deepcopy(eval_model).cpu(), "names": {0: "person"}, "val": val_metrics, "epoch": epoch},
+                    {"model": save_m, "names": {0: "person"}, "val": val_metrics, "epoch": epoch},
                     best_ckpt,
                 )
             else:

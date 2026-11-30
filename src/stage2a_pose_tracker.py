@@ -249,7 +249,7 @@ class Stage2aPoseTracker:
 
         # Extract keypoints
         if hasattr(res[0], "keypoints") and res[0].keypoints is not None:
-            kpts_all = res[0].keypoints.xy.cpu().numpy()
+            kpts_all = res[0].keypoints.xy.cpu().numpy().astype(np.float32)
             if len(kpts_all) > selected_idx:
                 raw_kpts = kpts_all[selected_idx]  # shape (17, 2)
                 if meta is not None:

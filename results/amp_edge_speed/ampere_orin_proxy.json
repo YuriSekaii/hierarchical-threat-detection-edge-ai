@@ -1,0 +1,192 @@
+{
+  "fp16_baseline": {
+    "b1": {
+      "batch": 1,
+      "mean_ms": 1.7226,
+      "median_ms": 1.6312,
+      "per_img_ms": 1.7226,
+      "agg_fps": 580.5,
+      "speedup_vs_fp16": 1.0
+    },
+    "b10": {
+      "batch": 10,
+      "mean_ms": 4.9653,
+      "median_ms": 4.8384,
+      "per_img_ms": 0.4965,
+      "agg_fps": 2014.0,
+      "est_orin_b1_ms": 13.51,
+      "speedup_vs_fp16": 1.0
+    },
+    "b10_profile": {
+      "total_layers": 255,
+      "precisions": {
+        "UNKNOWN": 255
+      },
+      "reformat_layers": 106,
+      "fused_q_conv_layers": 0,
+      "layer_types": {
+        "Reformat": 51,
+        "CaskConvolution": 77,
+        "NoOp": 59,
+        "kgen": 39,
+        "CaskJitConv": 10,
+        "CaskGemmConvolution": 10,
+        "CaskPooling": 3,
+        "gemm": 4,
+        "Resize": 2
+      }
+    }
+  },
+  "int8_ptq": {
+    "b1": {
+      "batch": 1,
+      "mean_ms": 1.9531,
+      "median_ms": 1.9333,
+      "per_img_ms": 1.9531,
+      "agg_fps": 512.0,
+      "speedup_vs_fp16": 0.882
+    },
+    "b10": {
+      "batch": 10,
+      "mean_ms": 5.2092,
+      "median_ms": 5.0454,
+      "per_img_ms": 0.5209,
+      "agg_fps": 1919.7,
+      "est_orin_b1_ms": 14.17,
+      "speedup_vs_fp16": 0.953
+    },
+    "b10_profile": {
+      "total_layers": 303,
+      "precisions": {
+        "UNKNOWN": 303
+      },
+      "reformat_layers": 131,
+      "fused_q_conv_layers": 72,
+      "layer_types": {
+        "Reformat": 96,
+        "CaskConvolution": 86,
+        "NoOp": 41,
+        "kgen": 55,
+        "CaskJitConv": 3,
+        "CaskPooling": 3,
+        "CaskGemmConvolution": 13,
+        "gemm": 4,
+        "Resize": 2
+      }
+    }
+  },
+  "pruned30_v2_fp16": {
+    "b1": {
+      "batch": 1,
+      "mean_ms": 1.5394,
+      "median_ms": 1.4573,
+      "per_img_ms": 1.5394,
+      "agg_fps": 649.6,
+      "speedup_vs_fp16": 1.119
+    },
+    "b10": {
+      "batch": 10,
+      "mean_ms": 4.538,
+      "median_ms": 4.2977,
+      "per_img_ms": 0.4538,
+      "agg_fps": 2203.6,
+      "est_orin_b1_ms": 12.34,
+      "speedup_vs_fp16": 1.094
+    },
+    "b10_profile": {
+      "total_layers": 249,
+      "precisions": {
+        "UNKNOWN": 249
+      },
+      "reformat_layers": 100,
+      "fused_q_conv_layers": 0,
+      "layer_types": {
+        "Reformat": 53,
+        "CaskConvolution": 73,
+        "kgen": 39,
+        "NoOp": 51,
+        "CaskJitConv": 10,
+        "CaskGemmConvolution": 14,
+        "CaskPooling": 3,
+        "gemm": 4,
+        "Resize": 2
+      }
+    }
+  },
+  "pruned30_v2_int8qad": {
+    "b1": {
+      "batch": 1,
+      "mean_ms": 1.9914,
+      "median_ms": 1.9108,
+      "per_img_ms": 1.9914,
+      "agg_fps": 502.2,
+      "speedup_vs_fp16": 0.865
+    },
+    "b10": {
+      "batch": 10,
+      "mean_ms": 4.6389,
+      "median_ms": 4.4923,
+      "per_img_ms": 0.4639,
+      "agg_fps": 2155.7,
+      "est_orin_b1_ms": 12.62,
+      "speedup_vs_fp16": 1.07
+    },
+    "b10_profile": {
+      "total_layers": 323,
+      "precisions": {
+        "UNKNOWN": 323
+      },
+      "reformat_layers": 150,
+      "fused_q_conv_layers": 74,
+      "layer_types": {
+        "Reformat": 102,
+        "CaskConvolution": 88,
+        "NoOp": 54,
+        "kgen": 56,
+        "CaskJitConv": 3,
+        "CaskPooling": 3,
+        "CaskGemmConvolution": 11,
+        "gemm": 4,
+        "Resize": 2
+      }
+    }
+  },
+  "stage2a_pose_fp16": {
+    "b1": {
+      "batch": 1,
+      "mean_ms": 1.6354,
+      "median_ms": 1.6128,
+      "per_img_ms": 1.6354,
+      "agg_fps": 611.5,
+      "speedup_vs_fp16": 1.053
+    },
+    "b10": {
+      "batch": 10,
+      "mean_ms": 5.5804,
+      "median_ms": 5.4037,
+      "per_img_ms": 0.558,
+      "agg_fps": 1792.0,
+      "est_orin_b1_ms": 15.18,
+      "speedup_vs_fp16": 0.89
+    },
+    "b10_profile": {
+      "total_layers": 274,
+      "precisions": {
+        "UNKNOWN": 274
+      },
+      "reformat_layers": 112,
+      "fused_q_conv_layers": 0,
+      "layer_types": {
+        "Reformat": 54,
+        "CaskConvolution": 79,
+        "kgen": 46,
+        "NoOp": 62,
+        "CaskJitConv": 10,
+        "CaskGemmConvolution": 14,
+        "CaskPooling": 3,
+        "gemm": 4,
+        "Resize": 2
+      }
+    }
+  }
+}

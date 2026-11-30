@@ -93,7 +93,7 @@ class _TraceWrap(nn.Module):
         return o
 
 
-def prune_model(base_model: nn.Module, ratio: float, example_inputs: torch.Tensor):
+def prune_model(base_model: nn.Module, ratio: float, example_inputs: torch.Tensor, round_to: int = 32):
     m = copy.deepcopy(base_model).cpu().float()
     for p in m.parameters():
         p.requires_grad = True
@@ -122,7 +122,7 @@ def prune_model(base_model: nn.Module, ratio: float, example_inputs: torch.Tenso
         pruning_ratio=ratio,
         global_pruning=True,
         isomorphic=True,
-        round_to=32,
+        round_to=round_to,
         ignored_layers=ignored,
     )
     pruner.step()
@@ -140,15 +140,16 @@ def verify_pruned_model(
     orig_out_ch: dict,
     task: str = "detect",
     expected_shapes: dict = None,
+    round_to: int = 32,
 ):
-    non_mult32 = []
+    non_mult = []
     for name, mod in m.named_modules():
         if isinstance(mod, nn.Conv2d):
             if any(name.startswith(p) for p in ("model.0.", "model.10.", "model.16.", "model.22.m.0.1.", "model.23.")):
                 continue
-            if mod.out_channels % 32 != 0 and mod.out_channels != orig_out_ch.get(name):
-                non_mult32.append((name, mod.out_channels))
-    assert not non_mult32, f"Pruned Conv2d out_channels not multiple of 32: {non_mult32}"
+            if mod.out_channels % round_to != 0 and mod.out_channels != orig_out_ch.get(name):
+                non_mult.append((name, mod.out_channels))
+    assert not non_mult, f"Pruned Conv2d out_channels not multiple of {round_to}: {non_mult}"
 
     feats = {}
     handles = [
@@ -195,6 +196,7 @@ def main():
     parser.add_argument("--target-min", type=float, default=0.25)
     parser.add_argument("--target-max", type=float, default=0.30)
     parser.add_argument("--task", type=str, choices=["detect", "pose"], default="detect")
+    parser.add_argument("--round-to", type=int, default=32)
     args = parser.parse_args()
 
     yolo = YOLO(args.weights, task=args.task)
@@ -206,8 +208,8 @@ def main():
     print(f"[BASE] MACs={base_macs/1e9:.3f}G, Params={base_params/1e6:.3f}M", flush=True)
 
     best_cand = None
-    for ratio in [0.10, 0.12, 0.15, 0.18, 0.20, 0.22, 0.25]:
-        cand = prune_model(base_model, ratio, example_inputs)
+    for ratio in [0.10, 0.12, 0.15, 0.18, 0.20, 0.22, 0.25, 0.30, 0.35, 0.40, 0.45]:
+        cand = prune_model(base_model, ratio, example_inputs, round_to=args.round_to)
         macs, params = tp.utils.count_ops_and_params(cand, example_inputs)
         cut = 1.0 - macs / base_macs
         pcut = 1.0 - params / base_params
@@ -232,8 +234,16 @@ def main():
     for h in neck_hooks:
         h.remove()
     tmp_onnx = args.out.replace(".pt", "_tmp_check.onnx")
-    verify_pruned_model(pruned, example_inputs, tmp_onnx, orig_out_ch, task=args.task, expected_shapes=orig_neck_shapes)
-    print("[VERIFY] round_to=32, neck shapes, train/eval forward, and CPU ONNX export all OK!", flush=True)
+    verify_pruned_model(
+        pruned,
+        example_inputs,
+        tmp_onnx,
+        orig_out_ch,
+        task=args.task,
+        expected_shapes=orig_neck_shapes,
+        round_to=args.round_to,
+    )
+    print(f"[VERIFY] round_to={args.round_to}, neck shapes, train/eval forward, and CPU ONNX export all OK!", flush=True)
 
     torch.save(
         {
