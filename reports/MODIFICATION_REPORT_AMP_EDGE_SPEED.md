@@ -451,3 +451,50 @@ Commands run:
 - [`scripts/train_stage2a_pose_kd.py`](../scripts/train_stage2a_pose_kd.py)
 - [`scripts/bench_stage2a_speed.py`](../scripts/bench_stage2a_speed.py)
 - [`results/amp_edge_speed/stage2a_speed_bench.json`](../results/amp_edge_speed/stage2a_speed_bench.json)
+
+---
+
+## Stage 1 Compute-Bound Scaling Validation (`YOLO26x` on RTX 3090)
+
+### 1. Question
+On RTX 3090 (10,496 CUDA cores, 936 GB/s), `YOLO26s` (`6.7G` MACs) at `batch=1` is kernel-launch and Q/DQ Reformat bound, hiding the speedups of INT8 quantization (`0.88×`) and `-28.6%` pruning (`1.12×`). When we apply the exact same pipeline to the `9.3×` heavier Stage 1 `YOLO26x` teacher (`weights/stage1_repro846_teachergtclean_p250.pt`, `62.388G` MACs, `58.815M` params), do those methods deliver true compute-bound speedups?
+
+### 2. What was implemented & run
+- Generalized [`scripts/prune_stage1_isomorphic.py`](../scripts/prune_stage1_isomorphic.py) to infer neck exit shapes dynamically (`{16: (1,384,48,80), 19: (1,768,24,40), 22: (1,768,12,20)}` for `YOLO26x`) and added `--workspace-gb 2.0` to [`scripts/quantize_stage1_ptq.py`](../scripts/quantize_stage1_ptq.py) and [`scripts/train_stage1_qad.py`](../scripts/train_stage1_qad.py).
+- Built and trained all 6 `YOLO26x` Stage 1 variants (`384x640`):
+  1. `yolo26x_fp16`: exported `stage1_repro846_teachergtclean_p250.pt` to `stage1_yolo26x_fp16.engine` (`383.89 MB`).
+  2. `yolo26x_int8ptq`: 600-frame Entropy PTQ -> `stage1_yolo26x_int8ptq.engine` (`103.13 MB`, `133` fused Q-Convs).
+  3. `yolo26x_int8qad`: 15 epochs QAD (`batch=8`, `lr=2e-5`, `640` Mosaic + `384` close-mosaic, EMA) -> `stage1_yolo26x_int8qad.engine` (`103.02 MB`, `149` fused Q-Convs).
+  4. `yolo26x_pruned30_fp16`: `ratio=0.15`, `round_to=32` (`62.388G -> 45.497G` MACs `-27.1%`, `58.815M -> 44.176M` params `-24.9%`), 40 epochs KD (`batch=8`, `lr=5e-4`) -> `stage1_yolo26x_pruned30.engine` (`214.53 MB`).
+  5. `yolo26x_pruned30_int8ptq`: 600-frame Entropy PTQ on pruned checkpoint -> `157.89 MB`, `137` fused Q-Convs.
+  6. `yolo26x_pruned30_int8qad`: 15 epochs QAD from pruned PTQ -> `157.81 MB`, `134` fused Q-Convs.
+- Benchmarked all 6 engines via [`scripts/bench_stage1_yolo26x.py`](../scripts/bench_stage1_yolo26x.py).
+
+### 3. Results (`RTX 3090`, `Ground_Truth_Dataset`, Lab Holdout)
+
+| Model | MACs (G) / Size (MB) | `B=1` Raw TRT (ms / FPS / **Speedup**) | E2E `1920x1440` (ms / FPS) | GT `@0.20` (P / R / F1 / OOD FP) | GT `@best` (conf: P / R / F1) | Lab Knife Mean / Take 002 / Phone 050 FA |
+|---|---|---|---|---|---|---|
+| **`yolo26x_fp16` (baseline)** | 62.39 / 383.89 | 10.452 / 95.7 / **1.00×** | 12.390 / 80.7 | 63.04% / **91.67%** / 74.70% / 23 | 0.35: 71.96% / 88.75% / **79.48%** | 36.79% / 73.69% / **1.29%** (`@0.20`) |
+| `yolo26x_int8ptq` | 62.39 / 103.13 | 4.332 / 230.9 / **2.41×** | 6.214 / 160.9 | 75.61% / 77.50% / 76.54% / 9 | 0.30: 79.30% / 75.00% / 77.09% | 34.05% / 69.73% / 2.32% (`@0.20`) |
+| **`yolo26x_int8qad`** | 62.39 / **103.02** | 4.325 / 231.2 / **2.42×** | 6.083 / 164.4 | 69.28% / **88.33%** / **77.66%** / 17 | 0.35: 75.47% / 83.33% / 79.21% | 36.57% / **74.06%** / 2.06% (`@0.20`) |
+| **`yolo26x_pruned30_fp16`** | **45.50** / 214.53 | **3.663 / 273.0 / 2.85×** | **5.525 / 181.0** | 72.24% / 84.58% / **77.93%** / 15 | 0.25: 75.19% / 82.08% / 78.49% | **39.11%** / 71.90% / 3.09% (`@0.20`) |
+| `yolo26x_pruned30_int8ptq` | 45.50 / 157.89 | 3.791 / 263.8 / **2.76×** | 5.832 / 171.5 | 87.58% / 55.83% / 68.19% / **0** | 0.10: 76.12% / 63.75% / 69.39% | 30.50% / 57.50% / 1.29% (`@0.20`) |
+| `yolo26x_pruned30_int8qad` | 45.50 / 157.81 | 3.803 / 263.0 / **2.75×** | 5.735 / 174.4 | 64.67% / 80.83% / 71.85% / 15 | 0.35: 75.32% / 73.75% / 74.53% | 41.03% / 74.24% / 4.12% (`@0.20`) |
+
+#### `YOLO26s` vs `YOLO26x` Scaling Comparison (`B=1` Raw TRT Speedup vs Respective FP16)
+
+| Method | `YOLO26s` (`6.7G` MACs, Launch/Reformat Bound on 3090) | `YOLO26x` (`62.4G` MACs, Compute/Bandwidth Bound on 3090) |
+|---|---|---|
+| Mixed-Precision INT8 PTQ | `0.88×` (`1.723 -> 1.953 ms`) | **`2.41×`** (`10.452 -> 4.332 ms`) |
+| Mixed-Precision INT8 QAD | `0.86×` (`1.723 -> 1.991 ms`, pruned QAD) | **`2.42×`** (`10.452 -> 4.325 ms`) |
+| Structured Pruning FP16 (`~27%` MACs) | `1.12×` (`1.723 -> 1.539 ms`) | **`2.85×`** (`10.452 -> 3.663 ms`) |
+| Stacked Pruned + INT8 QAD | `0.86×` (`1.723 -> 1.991 ms`) | **`2.75×`** (`10.452 -> 3.803 ms`) |
+
+### 4. Findings
+1. **Compute-bound hardware hypothesis confirmed:** On `YOLO26x` (which actually saturates RTX 3090 at `B=1`), Mixed-Precision INT8 delivers **`2.41×–2.42×`** speedup (`10.45 ms -> 4.33 ms`) and `-27.1%` structured pruning FP16 delivers **`2.85×`** (`10.45 ms -> 3.66 ms`). The small speedups observed on `YOLO26s` on RTX 3090 were purely because `YOLO26s` under-utilizes a 10,496-core GPU at `batch=1`.
+2. **`YOLO26x` INT8 QAD recovers PTQ recall loss:** PTQ dropped GT Recall (`91.67% -> 77.50%`), while 15-epoch QAD recovered Recall to `88.33%` (`77.66%` F1, `17` OOD FPs) at `2.42×` speedup; similarly, stacking QAD on `pruned30` recovered `+25.0%` recall (`55.83% -> 80.83%`).
+3. **What was not checked:** Edge PC (RTX 3050) and Jetson Orin Nano (`sm_87`) real-hardware `YOLO26s` / `YOLO26x` timings.
+
+### 5. Files
+- [`scripts/bench_stage1_yolo26x.py`](../scripts/bench_stage1_yolo26x.py)
+- [`results/amp_edge_speed/stage1_yolo26x_scaling.json`](../results/amp_edge_speed/stage1_yolo26x_scaling.json)
