@@ -1,0 +1,1852 @@
+{
+  "yolo26s-pose": {
+    "complexity": {
+      "macs_g": 8.723,
+      "params_m": 11.809
+    },
+    "engine_size_mb": 70.37,
+    "trt_profile": {
+      "total_layers": 274,
+      "precisions": {
+        "LAYER_NAMES_ONLY": 274
+      },
+      "reformat_layers": 74,
+      "fused_q_conv_layers": 0,
+      "layer_types": {
+        "Fused": 200,
+        "Reformat": 74
+      }
+    },
+    "latency_b1_e2e": {
+      "input_dtype": "torch.float32",
+      "pure_gpu_mean_ms": 1.9051,
+      "pure_gpu_median_ms": 1.7721,
+      "pure_gpu_p95_ms": 3.1468,
+      "pure_gpu_fps": 524.9,
+      "e2e_1920x1440_mean_ms": 4.081,
+      "e2e_1920x1440_fps": 245.0
+    },
+    "proxy_b1": {
+      "batch": 1,
+      "mean_ms": 1.5969,
+      "median_ms": 1.5903,
+      "per_img_ms": 1.5969,
+      "agg_fps": 626.2,
+      "speedup_vs_s": 1.0
+    },
+    "proxy_b10": {
+      "batch": 10,
+      "mean_ms": 5.5152,
+      "median_ms": 5.2664,
+      "per_img_ms": 0.5515,
+      "agg_fps": 1813.2,
+      "est_orin_b1_ms": 15.0,
+      "speedup_vs_s": 1.0
+    },
+    "take002_300": {
+      "n_frames": 300,
+      "detected": 300,
+      "unique_ids": 1,
+      "id_switches": 0,
+      "bbox_iou_med": 1.0,
+      "kpt_px_med": 0.0,
+      "kpt_px_p95": 0.0,
+      "kpt_px_max": 0.0,
+      "kpt_norm_med": 0.0,
+      "kpt_norm_p95": 0.0
+    },
+    "take002_150": {
+      "n_frames": 150,
+      "detected": 150,
+      "unique_ids": 1,
+      "id_switches": 0,
+      "bbox_iou_med": 1.0,
+      "kpt_px_med": 0.0,
+      "kpt_px_p95": 0.0,
+      "kpt_px_max": 0.0,
+      "kpt_norm_med": 0.0,
+      "kpt_norm_p95": 0.0
+    },
+    "take002_300_vs_26x": {
+      "n_frames": 300,
+      "detected": 300,
+      "unique_ids": 1,
+      "id_switches": 0,
+      "bbox_iou_med": 0.97572,
+      "kpt_px_med": 4.881,
+      "kpt_px_p95": 14.887,
+      "kpt_px_max": 97.044,
+      "kpt_norm_med": 0.0175,
+      "kpt_norm_p95": 0.0516
+    },
+    "validate_stage2b": {
+      "all_mp4": {
+        "n_videos": 145,
+        "tp": 62,
+        "fp": 5,
+        "fn": 42,
+        "tn": 36,
+        "precision": 92.54,
+        "recall": 59.62,
+        "f1": 72.51,
+        "accuracy": 67.59,
+        "t1_pct": 35.9,
+        "t2_pct": 37.2,
+        "t3_pct": 26.9
+      },
+      "subset_77": {
+        "n_videos": 72,
+        "tp": 24,
+        "fp": 5,
+        "fn": 9,
+        "tn": 34,
+        "precision": 82.76,
+        "recall": 72.73,
+        "f1": 77.42,
+        "accuracy": 80.56,
+        "t1_pct": 44.4,
+        "t2_pct": 25.0,
+        "t3_pct": 30.6
+      }
+    },
+    "lab_segments_stage2b": {
+      "n_clips": 59,
+      "tp": 0,
+      "fp": 2,
+      "fn": 31,
+      "tn": 26,
+      "attack_recall": 0.0,
+      "normal_fa": 7.14,
+      "precision": 0.0,
+      "f1": 0.0,
+      "p1_med": 0.0018,
+      "p2_med": 0.0,
+      "p3_med": 0.0,
+      "kpt_norm_med": 0.0
+    }
+  },
+  "yolo26n-pose": {
+    "complexity": {
+      "macs_g": 3.07,
+      "params_m": 3.679
+    },
+    "engine_size_mb": 47.46,
+    "trt_profile": {
+      "total_layers": 372,
+      "precisions": {
+        "UNKNOWN": 372
+      },
+      "reformat_layers": 147,
+      "fused_q_conv_layers": 0,
+      "layer_types": {
+        "CaskConvolution": 79,
+        "NoOp": 106,
+        "kgen": 109,
+        "Reformat": 45,
+        "CaskGemmConvolution": 24,
+        "CaskPooling": 3,
+        "gemm": 4,
+        "Resize": 2
+      }
+    },
+    "latency_b1_e2e": {
+      "input_dtype": "torch.float32",
+      "pure_gpu_mean_ms": 2.1921,
+      "pure_gpu_median_ms": 2.1617,
+      "pure_gpu_p95_ms": 2.3777,
+      "pure_gpu_fps": 456.2,
+      "e2e_1920x1440_mean_ms": 4.38,
+      "e2e_1920x1440_fps": 228.3
+    },
+    "proxy_b1": {
+      "batch": 1,
+      "mean_ms": 2.0516,
+      "median_ms": 1.9773,
+      "per_img_ms": 2.0516,
+      "agg_fps": 487.4,
+      "speedup_vs_s": 0.778
+    },
+    "proxy_b10": {
+      "batch": 10,
+      "mean_ms": 3.1409,
+      "median_ms": 3.1027,
+      "per_img_ms": 0.3141,
+      "agg_fps": 3183.8,
+      "est_orin_b1_ms": 8.54,
+      "speedup_vs_s": 1.756
+    },
+    "take002_300": {
+      "n_frames": 300,
+      "detected": 300,
+      "unique_ids": 1,
+      "id_switches": 0,
+      "bbox_iou_med": 0.97423,
+      "kpt_px_med": 6.488,
+      "kpt_px_p95": 20.192,
+      "kpt_px_max": 122.933,
+      "kpt_norm_med": 0.0262,
+      "kpt_norm_p95": 0.07
+    },
+    "take002_150": {
+      "n_frames": 150,
+      "detected": 150,
+      "unique_ids": 1,
+      "id_switches": 0,
+      "bbox_iou_med": 0.97217,
+      "kpt_px_med": 6.67,
+      "kpt_px_p95": 20.406,
+      "kpt_px_max": 82.608,
+      "kpt_norm_med": 0.0284,
+      "kpt_norm_p95": 0.0756
+    },
+    "take002_300_vs_26x": {
+      "n_frames": 300,
+      "detected": 300,
+      "unique_ids": 1,
+      "id_switches": 0,
+      "bbox_iou_med": 0.97242,
+      "kpt_px_med": 6.917,
+      "kpt_px_p95": 21.854,
+      "kpt_px_max": 97.498,
+      "kpt_norm_med": 0.0271,
+      "kpt_norm_p95": 0.0785
+    },
+    "validate_stage2b": {
+      "all_mp4": {
+        "n_videos": 145,
+        "tp": 61,
+        "fp": 4,
+        "fn": 43,
+        "tn": 37,
+        "precision": 93.85,
+        "recall": 58.65,
+        "f1": 72.19,
+        "accuracy": 67.59,
+        "t1_pct": 37.2,
+        "t2_pct": 45.5,
+        "t3_pct": 17.2
+      },
+      "subset_77": {
+        "n_videos": 72,
+        "tp": 24,
+        "fp": 4,
+        "fn": 9,
+        "tn": 35,
+        "precision": 85.71,
+        "recall": 72.73,
+        "f1": 78.69,
+        "accuracy": 81.94,
+        "t1_pct": 41.7,
+        "t2_pct": 36.1,
+        "t3_pct": 22.2
+      }
+    },
+    "lab_segments_stage2b": {
+      "n_clips": 59,
+      "tp": 1,
+      "fp": 2,
+      "fn": 30,
+      "tn": 26,
+      "attack_recall": 3.23,
+      "normal_fa": 7.14,
+      "precision": 33.33,
+      "f1": 5.88,
+      "p1_med": 0.0052,
+      "p2_med": 0.0,
+      "p3_med": 0.0,
+      "kpt_norm_med": 0.0299
+    }
+  },
+  "yolo26s-pose_pruned30": {
+    "complexity": {
+      "macs_g": 6.481,
+      "params_m": 8.963
+    },
+    "engine_size_mb": 64.09,
+    "trt_profile": {
+      "total_layers": 280,
+      "precisions": {
+        "UNKNOWN": 280
+      },
+      "reformat_layers": 113,
+      "fused_q_conv_layers": 0,
+      "layer_types": {
+        "Reformat": 51,
+        "CaskConvolution": 80,
+        "kgen": 51,
+        "NoOp": 66,
+        "CaskJitConv": 3,
+        "CaskGemmConvolution": 20,
+        "CaskPooling": 3,
+        "gemm": 4,
+        "Resize": 2
+      }
+    },
+    "latency_b1_e2e": {
+      "input_dtype": "torch.float16",
+      "pure_gpu_mean_ms": 1.7586,
+      "pure_gpu_median_ms": 1.7336,
+      "pure_gpu_p95_ms": 1.9058,
+      "pure_gpu_fps": 568.6,
+      "e2e_1920x1440_mean_ms": 4.167,
+      "e2e_1920x1440_fps": 240.0
+    },
+    "proxy_b1": {
+      "batch": 1,
+      "mean_ms": 1.6248,
+      "median_ms": 1.5862,
+      "per_img_ms": 1.6248,
+      "agg_fps": 615.5,
+      "speedup_vs_s": 0.983
+    },
+    "proxy_b10": {
+      "batch": 10,
+      "mean_ms": 4.729,
+      "median_ms": 4.5855,
+      "per_img_ms": 0.4729,
+      "agg_fps": 2114.6,
+      "est_orin_b1_ms": 12.86,
+      "speedup_vs_s": 1.166
+    },
+    "take002_300": {
+      "n_frames": 300,
+      "detected": 300,
+      "unique_ids": 1,
+      "id_switches": 0,
+      "bbox_iou_med": 0.97752,
+      "kpt_px_med": 6.336,
+      "kpt_px_p95": 19.835,
+      "kpt_px_max": 77.554,
+      "kpt_norm_med": 0.0202,
+      "kpt_norm_p95": 0.0594
+    },
+    "take002_150": {
+      "n_frames": 150,
+      "detected": 150,
+      "unique_ids": 1,
+      "id_switches": 0,
+      "bbox_iou_med": 0.97282,
+      "kpt_px_med": 6.752,
+      "kpt_px_p95": 22.327,
+      "kpt_px_max": 77.554,
+      "kpt_norm_med": 0.0215,
+      "kpt_norm_p95": 0.0683
+    },
+    "take002_300_vs_26x": {
+      "n_frames": 300,
+      "detected": 300,
+      "unique_ids": 1,
+      "id_switches": 0,
+      "bbox_iou_med": 0.97686,
+      "kpt_px_med": 7.036,
+      "kpt_px_p95": 22.614,
+      "kpt_px_max": 103.729,
+      "kpt_norm_med": 0.0231,
+      "kpt_norm_p95": 0.0671
+    },
+    "validate_stage2b": {
+      "all_mp4": {
+        "n_videos": 145,
+        "tp": 61,
+        "fp": 4,
+        "fn": 43,
+        "tn": 37,
+        "precision": 93.85,
+        "recall": 58.65,
+        "f1": 72.19,
+        "accuracy": 67.59,
+        "t1_pct": 40.7,
+        "t2_pct": 33.1,
+        "t3_pct": 26.2
+      },
+      "subset_77": {
+        "n_videos": 72,
+        "tp": 22,
+        "fp": 4,
+        "fn": 11,
+        "tn": 35,
+        "precision": 84.62,
+        "recall": 66.67,
+        "f1": 74.58,
+        "accuracy": 79.17,
+        "t1_pct": 48.6,
+        "t2_pct": 23.6,
+        "t3_pct": 27.8
+      }
+    },
+    "lab_segments_stage2b": {
+      "n_clips": 59,
+      "tp": 0,
+      "fp": 4,
+      "fn": 31,
+      "tn": 24,
+      "attack_recall": 0.0,
+      "normal_fa": 14.29,
+      "precision": 0.0,
+      "f1": 0.0,
+      "p1_med": 0.0019,
+      "p2_med": 0.0,
+      "p3_med": 0.0,
+      "kpt_norm_med": 0.0263
+    }
+  },
+  "yolo26s-pose_int8ptq": {
+    "complexity": {
+      "macs_g": 8.723,
+      "params_m": 11.809
+    },
+    "engine_size_mb": 47.14,
+    "trt_profile": {
+      "total_layers": 382,
+      "precisions": {
+        "UNKNOWN": 382
+      },
+      "reformat_layers": 190,
+      "fused_q_conv_layers": 80,
+      "layer_types": {
+        "Reformat": 116,
+        "CaskConvolution": 93,
+        "kgen": 69,
+        "NoOp": 80,
+        "CaskPooling": 3,
+        "CaskGemmConvolution": 15,
+        "gemm": 4,
+        "Resize": 2
+      }
+    },
+    "latency_b1_e2e": {
+      "input_dtype": "torch.float16",
+      "pure_gpu_mean_ms": 2.4676,
+      "pure_gpu_median_ms": 2.3839,
+      "pure_gpu_p95_ms": 3.1275,
+      "pure_gpu_fps": 405.3,
+      "e2e_1920x1440_mean_ms": 4.529,
+      "e2e_1920x1440_fps": 220.8
+    },
+    "proxy_b1": {
+      "batch": 1,
+      "mean_ms": 2.2456,
+      "median_ms": 2.1217,
+      "per_img_ms": 2.2456,
+      "agg_fps": 445.3,
+      "speedup_vs_s": 0.711
+    },
+    "proxy_b10": {
+      "batch": 10,
+      "mean_ms": 5.4283,
+      "median_ms": 5.3422,
+      "per_img_ms": 0.5428,
+      "agg_fps": 1842.2,
+      "est_orin_b1_ms": 14.76,
+      "speedup_vs_s": 1.016
+    },
+    "take002_300": {
+      "n_frames": 300,
+      "detected": 300,
+      "unique_ids": 1,
+      "id_switches": 0,
+      "bbox_iou_med": 0.93675,
+      "kpt_px_med": 16.269,
+      "kpt_px_p95": 64.707,
+      "kpt_px_max": 287.754,
+      "kpt_norm_med": 0.0629,
+      "kpt_norm_p95": 0.2737
+    },
+    "take002_150": {
+      "n_frames": 150,
+      "detected": 150,
+      "unique_ids": 1,
+      "id_switches": 0,
+      "bbox_iou_med": 0.94874,
+      "kpt_px_med": 14.973,
+      "kpt_px_p95": 57.284,
+      "kpt_px_max": 267.991,
+      "kpt_norm_med": 0.0601,
+      "kpt_norm_p95": 0.2478
+    },
+    "take002_300_vs_26x": {
+      "n_frames": 300,
+      "detected": 300,
+      "unique_ids": 1,
+      "id_switches": 0,
+      "bbox_iou_med": 0.92382,
+      "kpt_px_med": 16.436,
+      "kpt_px_p95": 66.081,
+      "kpt_px_max": 286.305,
+      "kpt_norm_med": 0.0645,
+      "kpt_norm_p95": 0.2842
+    },
+    "validate_stage2b": {
+      "all_mp4": {
+        "n_videos": 145,
+        "tp": 13,
+        "fp": 4,
+        "fn": 91,
+        "tn": 37,
+        "precision": 76.47,
+        "recall": 12.5,
+        "f1": 21.49,
+        "accuracy": 34.48,
+        "t1_pct": 65.5,
+        "t2_pct": 22.1,
+        "t3_pct": 12.4
+      },
+      "subset_77": {
+        "n_videos": 72,
+        "tp": 8,
+        "fp": 2,
+        "fn": 25,
+        "tn": 37,
+        "precision": 80.0,
+        "recall": 24.24,
+        "f1": 37.21,
+        "accuracy": 62.5,
+        "t1_pct": 61.1,
+        "t2_pct": 22.2,
+        "t3_pct": 16.7
+      }
+    },
+    "lab_segments_stage2b": {
+      "n_clips": 59,
+      "tp": 0,
+      "fp": 3,
+      "fn": 31,
+      "tn": 25,
+      "attack_recall": 0.0,
+      "normal_fa": 10.71,
+      "precision": 0.0,
+      "f1": 0.0,
+      "p1_med": 0.0055,
+      "p2_med": 0.0,
+      "p3_med": 0.0,
+      "kpt_norm_med": 0.0726
+    }
+  },
+  "yolo26s-pose_int8qad": {
+    "complexity": {
+      "macs_g": 8.723,
+      "params_m": 11.809
+    },
+    "engine_size_mb": 46.96,
+    "trt_profile": {
+      "total_layers": 318,
+      "precisions": {
+        "UNKNOWN": 318
+      },
+      "reformat_layers": 124,
+      "fused_q_conv_layers": 70,
+      "layer_types": {
+        "Reformat": 95,
+        "CaskConvolution": 85,
+        "kgen": 71,
+        "NoOp": 35,
+        "CaskPooling": 3,
+        "CaskGemmConvolution": 23,
+        "gemm": 4,
+        "Resize": 2
+      }
+    },
+    "latency_b1_e2e": {
+      "input_dtype": "torch.float16",
+      "pure_gpu_mean_ms": 2.2389,
+      "pure_gpu_median_ms": 2.1397,
+      "pure_gpu_p95_ms": 2.9211,
+      "pure_gpu_fps": 446.6,
+      "e2e_1920x1440_mean_ms": 4.399,
+      "e2e_1920x1440_fps": 227.3
+    },
+    "proxy_b1": {
+      "batch": 1,
+      "mean_ms": 1.9824,
+      "median_ms": 1.8729,
+      "per_img_ms": 1.9824,
+      "agg_fps": 504.4,
+      "speedup_vs_s": 0.806
+    },
+    "proxy_b10": {
+      "batch": 10,
+      "mean_ms": 5.3942,
+      "median_ms": 5.2952,
+      "per_img_ms": 0.5394,
+      "agg_fps": 1853.8,
+      "est_orin_b1_ms": 14.67,
+      "speedup_vs_s": 1.022
+    },
+    "take002_300": {
+      "n_frames": 300,
+      "detected": 300,
+      "unique_ids": 2,
+      "id_switches": 2,
+      "bbox_iou_med": 0.98714,
+      "kpt_px_med": 3.293,
+      "kpt_px_p95": 9.451,
+      "kpt_px_max": 206.644,
+      "kpt_norm_med": 0.0109,
+      "kpt_norm_p95": 0.0289
+    },
+    "take002_150": {
+      "n_frames": 150,
+      "detected": 150,
+      "unique_ids": 2,
+      "id_switches": 1,
+      "bbox_iou_med": 0.98611,
+      "kpt_px_med": 3.688,
+      "kpt_px_p95": 10.786,
+      "kpt_px_max": 206.644,
+      "kpt_norm_med": 0.012,
+      "kpt_norm_p95": 0.0343
+    },
+    "take002_300_vs_26x": {
+      "n_frames": 300,
+      "detected": 300,
+      "unique_ids": 2,
+      "id_switches": 2,
+      "bbox_iou_med": 0.97438,
+      "kpt_px_med": 5.484,
+      "kpt_px_p95": 17.411,
+      "kpt_px_max": 206.543,
+      "kpt_norm_med": 0.0186,
+      "kpt_norm_p95": 0.0574
+    },
+    "validate_stage2b": {
+      "all_mp4": {
+        "n_videos": 145,
+        "tp": 63,
+        "fp": 2,
+        "fn": 41,
+        "tn": 39,
+        "precision": 96.92,
+        "recall": 60.58,
+        "f1": 74.56,
+        "accuracy": 70.34,
+        "t1_pct": 39.3,
+        "t2_pct": 40.7,
+        "t3_pct": 20.0
+      },
+      "subset_77": {
+        "n_videos": 72,
+        "tp": 24,
+        "fp": 2,
+        "fn": 9,
+        "tn": 37,
+        "precision": 92.31,
+        "recall": 72.73,
+        "f1": 81.36,
+        "accuracy": 84.72,
+        "t1_pct": 48.6,
+        "t2_pct": 27.8,
+        "t3_pct": 23.6
+      }
+    },
+    "lab_segments_stage2b": {
+      "n_clips": 59,
+      "tp": 0,
+      "fp": 3,
+      "fn": 31,
+      "tn": 25,
+      "attack_recall": 0.0,
+      "normal_fa": 10.71,
+      "precision": 0.0,
+      "f1": 0.0,
+      "p1_med": 0.0024,
+      "p2_med": 0.0,
+      "p3_med": 0.0,
+      "kpt_norm_med": 0.0124
+    }
+  },
+  "yolo26n-pose_kd_fp16": {
+    "complexity": {
+      "macs_g": 3.07,
+      "params_m": 3.679
+    },
+    "engine_size_mb": 33.6,
+    "trt_profile": {
+      "total_layers": 274,
+      "precisions": {
+        "UNKNOWN": 274
+      },
+      "reformat_layers": 107,
+      "fused_q_conv_layers": 0,
+      "layer_types": {
+        "Reformat": 47,
+        "CaskConvolution": 80,
+        "NoOp": 64,
+        "kgen": 51,
+        "CaskJitConv": 3,
+        "CaskGemmConvolution": 20,
+        "CaskPooling": 3,
+        "gemm": 4,
+        "Resize": 2
+      }
+    },
+    "latency_b1_e2e": {
+      "input_dtype": "torch.float16",
+      "pure_gpu_mean_ms": 1.6876,
+      "pure_gpu_median_ms": 1.6108,
+      "pure_gpu_p95_ms": 2.2181,
+      "pure_gpu_fps": 592.6,
+      "e2e_1920x1440_mean_ms": 3.9,
+      "e2e_1920x1440_fps": 256.4
+    },
+    "proxy_b1": {
+      "batch": 1,
+      "mean_ms": 1.4901,
+      "median_ms": 1.4244,
+      "per_img_ms": 1.4901,
+      "agg_fps": 671.1,
+      "speedup_vs_s": 1.072
+    },
+    "proxy_b10": {
+      "batch": 10,
+      "mean_ms": 3.3434,
+      "median_ms": 3.1857,
+      "per_img_ms": 0.3343,
+      "agg_fps": 2990.9,
+      "est_orin_b1_ms": 9.09,
+      "speedup_vs_s": 1.65
+    },
+    "take002_300": {
+      "n_frames": 300,
+      "detected": 300,
+      "unique_ids": 3,
+      "id_switches": 4,
+      "bbox_iou_med": 0.98088,
+      "kpt_px_med": 5.71,
+      "kpt_px_p95": 16.706,
+      "kpt_px_max": 82.176,
+      "kpt_norm_med": 0.0193,
+      "kpt_norm_p95": 0.0536
+    },
+    "take002_150": {
+      "n_frames": 150,
+      "detected": 150,
+      "unique_ids": 3,
+      "id_switches": 4,
+      "bbox_iou_med": 0.97825,
+      "kpt_px_med": 5.921,
+      "kpt_px_p95": 17.108,
+      "kpt_px_max": 81.348,
+      "kpt_norm_med": 0.0194,
+      "kpt_norm_p95": 0.0597
+    },
+    "take002_300_vs_26x": {
+      "n_frames": 300,
+      "detected": 300,
+      "unique_ids": 3,
+      "id_switches": 4,
+      "bbox_iou_med": 0.97556,
+      "kpt_px_med": 6.513,
+      "kpt_px_p95": 19.286,
+      "kpt_px_max": 103.558,
+      "kpt_norm_med": 0.0219,
+      "kpt_norm_p95": 0.061
+    },
+    "validate_stage2b": {
+      "all_mp4": {
+        "n_videos": 145,
+        "tp": 61,
+        "fp": 7,
+        "fn": 43,
+        "tn": 34,
+        "precision": 89.71,
+        "recall": 58.65,
+        "f1": 70.93,
+        "accuracy": 65.52,
+        "t1_pct": 40.7,
+        "t2_pct": 31.7,
+        "t3_pct": 27.6
+      },
+      "subset_77": {
+        "n_videos": 72,
+        "tp": 24,
+        "fp": 6,
+        "fn": 9,
+        "tn": 33,
+        "precision": 80.0,
+        "recall": 72.73,
+        "f1": 76.19,
+        "accuracy": 79.17,
+        "t1_pct": 47.2,
+        "t2_pct": 16.7,
+        "t3_pct": 36.1
+      }
+    },
+    "lab_segments_stage2b": {
+      "n_clips": 59,
+      "tp": 0,
+      "fp": 3,
+      "fn": 31,
+      "tn": 25,
+      "attack_recall": 0.0,
+      "normal_fa": 10.71,
+      "precision": 0.0,
+      "f1": 0.0,
+      "p1_med": 0.0011,
+      "p2_med": 0.0,
+      "p3_med": 0.0,
+      "kpt_norm_med": 0.0233
+    }
+  },
+  "yolo26n-pose_kd26x_fp16": {
+    "complexity": {
+      "macs_g": 3.07,
+      "params_m": 3.679
+    },
+    "engine_size_mb": 33.38,
+    "trt_profile": {
+      "total_layers": 274,
+      "precisions": {
+        "UNKNOWN": 274
+      },
+      "reformat_layers": 108,
+      "fused_q_conv_layers": 0,
+      "layer_types": {
+        "Reformat": 45,
+        "CaskConvolution": 80,
+        "kgen": 50,
+        "NoOp": 65,
+        "CaskJitConv": 3,
+        "CaskGemmConvolution": 20,
+        "CaskPooling": 3,
+        "Shuffle": 2,
+        "gemm": 4,
+        "Resize": 2
+      }
+    },
+    "latency_b1_e2e": {
+      "input_dtype": "torch.float16",
+      "pure_gpu_mean_ms": 1.6611,
+      "pure_gpu_median_ms": 1.6149,
+      "pure_gpu_p95_ms": 2.0873,
+      "pure_gpu_fps": 602.0,
+      "e2e_1920x1440_mean_ms": 4.564,
+      "e2e_1920x1440_fps": 219.1
+    },
+    "proxy_b1": {
+      "batch": 1,
+      "mean_ms": 1.5673,
+      "median_ms": 1.4531,
+      "per_img_ms": 1.5673,
+      "agg_fps": 638.0,
+      "speedup_vs_s": 1.019
+    },
+    "proxy_b10": {
+      "batch": 10,
+      "mean_ms": 3.3177,
+      "median_ms": 3.2358,
+      "per_img_ms": 0.3318,
+      "agg_fps": 3014.1,
+      "est_orin_b1_ms": 9.02,
+      "speedup_vs_s": 1.662
+    },
+    "take002_300": {
+      "n_frames": 300,
+      "detected": 300,
+      "unique_ids": 2,
+      "id_switches": 2,
+      "bbox_iou_med": 0.97439,
+      "kpt_px_med": 6.318,
+      "kpt_px_p95": 17.87,
+      "kpt_px_max": 121.698,
+      "kpt_norm_med": 0.0218,
+      "kpt_norm_p95": 0.0603
+    },
+    "take002_150": {
+      "n_frames": 150,
+      "detected": 150,
+      "unique_ids": 2,
+      "id_switches": 2,
+      "bbox_iou_med": 0.96837,
+      "kpt_px_med": 6.258,
+      "kpt_px_p95": 18.65,
+      "kpt_px_max": 102.379,
+      "kpt_norm_med": 0.0228,
+      "kpt_norm_p95": 0.0637
+    },
+    "take002_300_vs_26x": {
+      "n_frames": 300,
+      "detected": 300,
+      "unique_ids": 2,
+      "id_switches": 2,
+      "bbox_iou_med": 0.97754,
+      "kpt_px_med": 5.615,
+      "kpt_px_p95": 16.633,
+      "kpt_px_max": 112.439,
+      "kpt_norm_med": 0.0203,
+      "kpt_norm_p95": 0.0587
+    },
+    "validate_stage2b": {
+      "all_mp4": {
+        "n_videos": 145,
+        "tp": 63,
+        "fp": 3,
+        "fn": 41,
+        "tn": 38,
+        "precision": 95.45,
+        "recall": 60.58,
+        "f1": 74.12,
+        "accuracy": 69.66,
+        "t1_pct": 40.0,
+        "t2_pct": 33.8,
+        "t3_pct": 26.2
+      },
+      "subset_77": {
+        "n_videos": 72,
+        "tp": 25,
+        "fp": 2,
+        "fn": 8,
+        "tn": 37,
+        "precision": 92.59,
+        "recall": 75.76,
+        "f1": 83.33,
+        "accuracy": 86.11,
+        "t1_pct": 48.6,
+        "t2_pct": 19.4,
+        "t3_pct": 31.9
+      }
+    },
+    "lab_segments_stage2b": {
+      "n_clips": 59,
+      "tp": 1,
+      "fp": 2,
+      "fn": 30,
+      "tn": 26,
+      "attack_recall": 3.23,
+      "normal_fa": 7.14,
+      "precision": 33.33,
+      "f1": 5.88,
+      "p1_med": 0.0011,
+      "p2_med": 0.0,
+      "p3_med": 0.0,
+      "kpt_norm_med": 0.028
+    }
+  },
+  "yolo26n-pose_int8ptq": {
+    "complexity": {
+      "macs_g": 3.07,
+      "params_m": 3.679
+    },
+    "engine_size_mb": 25.24,
+    "trt_profile": {
+      "total_layers": 360,
+      "precisions": {
+        "UNKNOWN": 360
+      },
+      "reformat_layers": 164,
+      "fused_q_conv_layers": 87,
+      "layer_types": {
+        "Reformat": 116,
+        "CaskConvolution": 85,
+        "kgen": 73,
+        "NoOp": 54,
+        "CaskPooling": 3,
+        "CaskGemmConvolution": 23,
+        "gemm": 4,
+        "Resize": 2
+      }
+    },
+    "latency_b1_e2e": {
+      "input_dtype": "torch.float16",
+      "pure_gpu_mean_ms": 2.1263,
+      "pure_gpu_median_ms": 2.1084,
+      "pure_gpu_p95_ms": 2.2993,
+      "pure_gpu_fps": 470.3,
+      "e2e_1920x1440_mean_ms": 6.692,
+      "e2e_1920x1440_fps": 149.4
+    },
+    "proxy_b1": {
+      "batch": 1,
+      "mean_ms": 1.8836,
+      "median_ms": 1.8545,
+      "per_img_ms": 1.8836,
+      "agg_fps": 530.9,
+      "speedup_vs_s": 0.848
+    },
+    "proxy_b10": {
+      "batch": 10,
+      "mean_ms": 4.2145,
+      "median_ms": 4.0223,
+      "per_img_ms": 0.4214,
+      "agg_fps": 2372.8,
+      "est_orin_b1_ms": 11.46,
+      "speedup_vs_s": 1.309
+    },
+    "take002_300": {
+      "n_frames": 300,
+      "detected": 300,
+      "unique_ids": 2,
+      "id_switches": 1,
+      "bbox_iou_med": 0.97111,
+      "kpt_px_med": 14.062,
+      "kpt_px_p95": 982.598,
+      "kpt_px_max": 1486.512,
+      "kpt_norm_med": 0.0456,
+      "kpt_norm_p95": 0.6661
+    },
+    "take002_150": {
+      "n_frames": 150,
+      "detected": 150,
+      "unique_ids": 2,
+      "id_switches": 1,
+      "bbox_iou_med": 0.96034,
+      "kpt_px_med": 26.243,
+      "kpt_px_p95": 1132.512,
+      "kpt_px_max": 1486.512,
+      "kpt_norm_med": 0.0868,
+      "kpt_norm_p95": 0.8672
+    },
+    "take002_300_vs_26x": {
+      "n_frames": 300,
+      "detected": 300,
+      "unique_ids": 2,
+      "id_switches": 1,
+      "bbox_iou_med": 0.96699,
+      "kpt_px_med": 13.888,
+      "kpt_px_p95": 980.235,
+      "kpt_px_max": 1490.194,
+      "kpt_norm_med": 0.0473,
+      "kpt_norm_p95": 0.6706
+    },
+    "validate_stage2b": {
+      "all_mp4": {
+        "n_videos": 145,
+        "tp": 57,
+        "fp": 2,
+        "fn": 47,
+        "tn": 39,
+        "precision": 96.61,
+        "recall": 54.81,
+        "f1": 69.94,
+        "accuracy": 66.21,
+        "t1_pct": 40.7,
+        "t2_pct": 40.0,
+        "t3_pct": 19.3
+      },
+      "subset_77": {
+        "n_videos": 72,
+        "tp": 21,
+        "fp": 2,
+        "fn": 12,
+        "tn": 37,
+        "precision": 91.3,
+        "recall": 63.64,
+        "f1": 75.0,
+        "accuracy": 80.56,
+        "t1_pct": 50.0,
+        "t2_pct": 23.6,
+        "t3_pct": 26.4
+      }
+    },
+    "lab_segments_stage2b": {
+      "n_clips": 59,
+      "tp": 1,
+      "fp": 1,
+      "fn": 30,
+      "tn": 27,
+      "attack_recall": 3.23,
+      "normal_fa": 3.57,
+      "precision": 50.0,
+      "f1": 6.06,
+      "p1_med": 0.0012,
+      "p2_med": 0.0,
+      "p3_med": 0.0,
+      "kpt_norm_med": 0.0432
+    }
+  },
+  "yolo26n-pose_int8qad": {
+    "complexity": {
+      "macs_g": 3.07,
+      "params_m": 3.679
+    },
+    "engine_size_mb": 25.13,
+    "trt_profile": {
+      "total_layers": 353,
+      "precisions": {
+        "UNKNOWN": 353
+      },
+      "reformat_layers": 156,
+      "fused_q_conv_layers": 77,
+      "layer_types": {
+        "Reformat": 108,
+        "CaskConvolution": 87,
+        "NoOp": 54,
+        "kgen": 74,
+        "CaskPooling": 3,
+        "CaskGemmConvolution": 21,
+        "gemm": 4,
+        "Resize": 2
+      }
+    },
+    "latency_b1_e2e": {
+      "input_dtype": "torch.float16",
+      "pure_gpu_mean_ms": 2.1182,
+      "pure_gpu_median_ms": 2.0275,
+      "pure_gpu_p95_ms": 2.6605,
+      "pure_gpu_fps": 472.1,
+      "e2e_1920x1440_mean_ms": 5.273,
+      "e2e_1920x1440_fps": 189.7
+    },
+    "proxy_b1": {
+      "batch": 1,
+      "mean_ms": 1.8167,
+      "median_ms": 1.794,
+      "per_img_ms": 1.8167,
+      "agg_fps": 550.4,
+      "speedup_vs_s": 0.879
+    },
+    "proxy_b10": {
+      "batch": 10,
+      "mean_ms": 4.165,
+      "median_ms": 4.0243,
+      "per_img_ms": 0.4165,
+      "agg_fps": 2401.0,
+      "est_orin_b1_ms": 11.33,
+      "speedup_vs_s": 1.324
+    },
+    "take002_300": {
+      "n_frames": 300,
+      "detected": 300,
+      "unique_ids": 2,
+      "id_switches": 2,
+      "bbox_iou_med": 0.97922,
+      "kpt_px_med": 5.621,
+      "kpt_px_p95": 16.39,
+      "kpt_px_max": 88.057,
+      "kpt_norm_med": 0.0183,
+      "kpt_norm_p95": 0.0546
+    },
+    "take002_150": {
+      "n_frames": 150,
+      "detected": 150,
+      "unique_ids": 2,
+      "id_switches": 2,
+      "bbox_iou_med": 0.97363,
+      "kpt_px_med": 5.8,
+      "kpt_px_p95": 17.194,
+      "kpt_px_max": 66.827,
+      "kpt_norm_med": 0.0202,
+      "kpt_norm_p95": 0.063
+    },
+    "take002_300_vs_26x": {
+      "n_frames": 300,
+      "detected": 300,
+      "unique_ids": 2,
+      "id_switches": 2,
+      "bbox_iou_med": 0.96863,
+      "kpt_px_med": 6.709,
+      "kpt_px_p95": 18.881,
+      "kpt_px_max": 101.49,
+      "kpt_norm_med": 0.0214,
+      "kpt_norm_p95": 0.0615
+    },
+    "validate_stage2b": {
+      "all_mp4": {
+        "n_videos": 145,
+        "tp": 67,
+        "fp": 6,
+        "fn": 37,
+        "tn": 35,
+        "precision": 91.78,
+        "recall": 64.42,
+        "f1": 75.71,
+        "accuracy": 70.34,
+        "t1_pct": 42.1,
+        "t2_pct": 29.7,
+        "t3_pct": 28.3
+      },
+      "subset_77": {
+        "n_videos": 72,
+        "tp": 24,
+        "fp": 6,
+        "fn": 9,
+        "tn": 33,
+        "precision": 80.0,
+        "recall": 72.73,
+        "f1": 76.19,
+        "accuracy": 79.17,
+        "t1_pct": 45.8,
+        "t2_pct": 23.6,
+        "t3_pct": 30.6
+      }
+    },
+    "lab_segments_stage2b": {
+      "n_clips": 59,
+      "tp": 1,
+      "fp": 1,
+      "fn": 30,
+      "tn": 27,
+      "attack_recall": 3.23,
+      "normal_fa": 3.57,
+      "precision": 50.0,
+      "f1": 6.06,
+      "p1_med": 0.0029,
+      "p2_med": 0.0,
+      "p3_med": 0.0,
+      "kpt_norm_med": 0.0225
+    }
+  },
+  "yolo26n-pose_kd26x_int8ptq": {
+    "complexity": {
+      "macs_g": 3.07,
+      "params_m": 3.679
+    },
+    "engine_size_mb": 25.61,
+    "trt_profile": {
+      "total_layers": 367,
+      "precisions": {
+        "UNKNOWN": 367
+      },
+      "reformat_layers": 173,
+      "fused_q_conv_layers": 79,
+      "layer_types": {
+        "Reformat": 99,
+        "CaskConvolution": 100,
+        "NoOp": 78,
+        "kgen": 71,
+        "CaskPooling": 3,
+        "Shuffle": 2,
+        "gemm": 4,
+        "CaskGemmConvolution": 8,
+        "Resize": 2
+      }
+    },
+    "latency_b1_e2e": {
+      "input_dtype": "torch.float16",
+      "pure_gpu_mean_ms": 2.1217,
+      "pure_gpu_median_ms": 2.0691,
+      "pure_gpu_p95_ms": 2.4737,
+      "pure_gpu_fps": 471.3,
+      "e2e_1920x1440_mean_ms": 5.239,
+      "e2e_1920x1440_fps": 190.9
+    },
+    "proxy_b1": {
+      "batch": 1,
+      "mean_ms": 2.0117,
+      "median_ms": 1.9517,
+      "per_img_ms": 2.0117,
+      "agg_fps": 497.1,
+      "speedup_vs_s": 0.794
+    },
+    "proxy_b10": {
+      "batch": 10,
+      "mean_ms": 3.9955,
+      "median_ms": 3.8922,
+      "per_img_ms": 0.3995,
+      "agg_fps": 2502.8,
+      "est_orin_b1_ms": 10.87,
+      "speedup_vs_s": 1.38
+    },
+    "take002_300": {
+      "n_frames": 300,
+      "detected": 300,
+      "unique_ids": 2,
+      "id_switches": 2,
+      "bbox_iou_med": 0.95781,
+      "kpt_px_med": 8.303,
+      "kpt_px_p95": 20.331,
+      "kpt_px_max": 98.927,
+      "kpt_norm_med": 0.0281,
+      "kpt_norm_p95": 0.0688
+    },
+    "take002_150": {
+      "n_frames": 150,
+      "detected": 150,
+      "unique_ids": 2,
+      "id_switches": 2,
+      "bbox_iou_med": 0.95507,
+      "kpt_px_med": 7.978,
+      "kpt_px_p95": 20.813,
+      "kpt_px_max": 96.597,
+      "kpt_norm_med": 0.0284,
+      "kpt_norm_p95": 0.0692
+    },
+    "take002_300_vs_26x": {
+      "n_frames": 300,
+      "detected": 300,
+      "unique_ids": 2,
+      "id_switches": 2,
+      "bbox_iou_med": 0.96477,
+      "kpt_px_med": 7.548,
+      "kpt_px_p95": 19.418,
+      "kpt_px_max": 101.284,
+      "kpt_norm_med": 0.0256,
+      "kpt_norm_p95": 0.0663
+    },
+    "validate_stage2b": {
+      "all_mp4": {
+        "n_videos": 145,
+        "tp": 57,
+        "fp": 5,
+        "fn": 47,
+        "tn": 36,
+        "precision": 91.94,
+        "recall": 54.81,
+        "f1": 68.67,
+        "accuracy": 64.14,
+        "t1_pct": 46.2,
+        "t2_pct": 31.0,
+        "t3_pct": 22.8
+      },
+      "subset_77": {
+        "n_videos": 72,
+        "tp": 20,
+        "fp": 4,
+        "fn": 13,
+        "tn": 35,
+        "precision": 83.33,
+        "recall": 60.61,
+        "f1": 70.18,
+        "accuracy": 76.39,
+        "t1_pct": 54.2,
+        "t2_pct": 18.1,
+        "t3_pct": 27.8
+      }
+    },
+    "lab_segments_stage2b": {
+      "n_clips": 59,
+      "tp": 1,
+      "fp": 3,
+      "fn": 30,
+      "tn": 25,
+      "attack_recall": 3.23,
+      "normal_fa": 10.71,
+      "precision": 25.0,
+      "f1": 5.71,
+      "p1_med": 0.002,
+      "p2_med": 0.0,
+      "p3_med": 0.0,
+      "kpt_norm_med": 0.0319
+    }
+  },
+  "yolo26n-pose_kd26x_int8qad": {
+    "complexity": {
+      "macs_g": 3.07,
+      "params_m": 3.679
+    },
+    "engine_size_mb": 25.19,
+    "trt_profile": {
+      "total_layers": 370,
+      "precisions": {
+        "UNKNOWN": 370
+      },
+      "reformat_layers": 175,
+      "fused_q_conv_layers": 83,
+      "layer_types": {
+        "Reformat": 104,
+        "CaskConvolution": 85,
+        "NoOp": 77,
+        "kgen": 72,
+        "CaskPooling": 3,
+        "CaskGemmConvolution": 23,
+        "gemm": 4,
+        "Resize": 2
+      }
+    },
+    "latency_b1_e2e": {
+      "input_dtype": "torch.float16",
+      "pure_gpu_mean_ms": 1.9588,
+      "pure_gpu_median_ms": 1.9425,
+      "pure_gpu_p95_ms": 2.1321,
+      "pure_gpu_fps": 510.5,
+      "e2e_1920x1440_mean_ms": 5.556,
+      "e2e_1920x1440_fps": 180.0
+    },
+    "proxy_b1": {
+      "batch": 1,
+      "mean_ms": 1.8157,
+      "median_ms": 1.7357,
+      "per_img_ms": 1.8157,
+      "agg_fps": 550.7,
+      "speedup_vs_s": 0.879
+    },
+    "proxy_b10": {
+      "batch": 10,
+      "mean_ms": 4.2212,
+      "median_ms": 4.0829,
+      "per_img_ms": 0.4221,
+      "agg_fps": 2369.0,
+      "est_orin_b1_ms": 11.48,
+      "speedup_vs_s": 1.307
+    },
+    "take002_300": {
+      "n_frames": 300,
+      "detected": 300,
+      "unique_ids": 2,
+      "id_switches": 2,
+      "bbox_iou_med": 0.97395,
+      "kpt_px_med": 6.563,
+      "kpt_px_p95": 19.096,
+      "kpt_px_max": 113.847,
+      "kpt_norm_med": 0.0226,
+      "kpt_norm_p95": 0.0625
+    },
+    "take002_150": {
+      "n_frames": 150,
+      "detected": 150,
+      "unique_ids": 2,
+      "id_switches": 2,
+      "bbox_iou_med": 0.96633,
+      "kpt_px_med": 6.404,
+      "kpt_px_p95": 20.037,
+      "kpt_px_max": 91.874,
+      "kpt_norm_med": 0.0232,
+      "kpt_norm_p95": 0.0644
+    },
+    "take002_300_vs_26x": {
+      "n_frames": 300,
+      "detected": 300,
+      "unique_ids": 2,
+      "id_switches": 2,
+      "bbox_iou_med": 0.97547,
+      "kpt_px_med": 5.907,
+      "kpt_px_p95": 17.224,
+      "kpt_px_max": 91.817,
+      "kpt_norm_med": 0.0216,
+      "kpt_norm_p95": 0.0604
+    },
+    "validate_stage2b": {
+      "all_mp4": {
+        "n_videos": 145,
+        "tp": 62,
+        "fp": 3,
+        "fn": 42,
+        "tn": 38,
+        "precision": 95.38,
+        "recall": 59.62,
+        "f1": 73.37,
+        "accuracy": 68.97,
+        "t1_pct": 39.3,
+        "t2_pct": 34.5,
+        "t3_pct": 26.2
+      },
+      "subset_77": {
+        "n_videos": 72,
+        "tp": 24,
+        "fp": 2,
+        "fn": 9,
+        "tn": 37,
+        "precision": 92.31,
+        "recall": 72.73,
+        "f1": 81.36,
+        "accuracy": 84.72,
+        "t1_pct": 50.0,
+        "t2_pct": 22.2,
+        "t3_pct": 27.8
+      }
+    },
+    "lab_segments_stage2b": {
+      "n_clips": 59,
+      "tp": 1,
+      "fp": 2,
+      "fn": 30,
+      "tn": 26,
+      "attack_recall": 3.23,
+      "normal_fa": 7.14,
+      "precision": 33.33,
+      "f1": 5.88,
+      "p1_med": 0.0013,
+      "p2_med": 0.0,
+      "p3_med": 0.0,
+      "kpt_norm_med": 0.0278
+    }
+  },
+  "yolo26n-pose_pruned25_fp16": {
+    "complexity": {
+      "macs_g": 2.29,
+      "params_m": 2.659
+    },
+    "engine_size_mb": 33.08,
+    "trt_profile": {
+      "total_layers": 265,
+      "precisions": {
+        "UNKNOWN": 265
+      },
+      "reformat_layers": 96,
+      "fused_q_conv_layers": 0,
+      "layer_types": {
+        "Reformat": 49,
+        "CaskConvolution": 90,
+        "NoOp": 49,
+        "kgen": 53,
+        "CaskGemmConvolution": 11,
+        "CaskPooling": 3,
+        "Shuffle": 2,
+        "gemm": 4,
+        "Resize": 2,
+        "CaskJitConv": 2
+      }
+    },
+    "latency_b1_e2e": {
+      "input_dtype": "torch.float16",
+      "pure_gpu_mean_ms": 1.6637,
+      "pure_gpu_median_ms": 1.6435,
+      "pure_gpu_p95_ms": 1.83,
+      "pure_gpu_fps": 601.1,
+      "e2e_1920x1440_mean_ms": 5.163,
+      "e2e_1920x1440_fps": 193.7
+    },
+    "proxy_b1": {
+      "batch": 1,
+      "mean_ms": 1.5654,
+      "median_ms": 1.4748,
+      "per_img_ms": 1.5654,
+      "agg_fps": 638.8,
+      "speedup_vs_s": 1.02
+    },
+    "proxy_b10": {
+      "batch": 10,
+      "mean_ms": 2.9242,
+      "median_ms": 2.8969,
+      "per_img_ms": 0.2924,
+      "agg_fps": 3419.7,
+      "est_orin_b1_ms": 7.95,
+      "speedup_vs_s": 1.886
+    },
+    "take002_300": {
+      "n_frames": 300,
+      "detected": 300,
+      "unique_ids": 4,
+      "id_switches": 6,
+      "bbox_iou_med": 0.84505,
+      "kpt_px_med": 12.567,
+      "kpt_px_p95": 53.806,
+      "kpt_px_max": 351.674,
+      "kpt_norm_med": 0.0397,
+      "kpt_norm_p95": 0.1478
+    },
+    "take002_150": {
+      "n_frames": 150,
+      "detected": 150,
+      "unique_ids": 4,
+      "id_switches": 6,
+      "bbox_iou_med": 0.82326,
+      "kpt_px_med": 14.472,
+      "kpt_px_p95": 69.42,
+      "kpt_px_max": 351.674,
+      "kpt_norm_med": 0.0474,
+      "kpt_norm_p95": 0.197
+    },
+    "take002_300_vs_26x": {
+      "n_frames": 300,
+      "detected": 300,
+      "unique_ids": 4,
+      "id_switches": 6,
+      "bbox_iou_med": 0.85683,
+      "kpt_px_med": 13.04,
+      "kpt_px_p95": 54.445,
+      "kpt_px_max": 338.543,
+      "kpt_norm_med": 0.0417,
+      "kpt_norm_p95": 0.1494
+    },
+    "validate_stage2b": {
+      "all_mp4": {
+        "n_videos": 145,
+        "tp": 53,
+        "fp": 3,
+        "fn": 51,
+        "tn": 38,
+        "precision": 94.64,
+        "recall": 50.96,
+        "f1": 66.25,
+        "accuracy": 62.76,
+        "t1_pct": 48.3,
+        "t2_pct": 31.0,
+        "t3_pct": 20.7
+      },
+      "subset_77": {
+        "n_videos": 72,
+        "tp": 20,
+        "fp": 2,
+        "fn": 13,
+        "tn": 37,
+        "precision": 90.91,
+        "recall": 60.61,
+        "f1": 72.73,
+        "accuracy": 79.17,
+        "t1_pct": 56.9,
+        "t2_pct": 20.8,
+        "t3_pct": 22.2
+      }
+    },
+    "lab_segments_stage2b": {
+      "n_clips": 59,
+      "tp": 0,
+      "fp": 1,
+      "fn": 31,
+      "tn": 27,
+      "attack_recall": 0.0,
+      "normal_fa": 3.57,
+      "precision": 0.0,
+      "f1": 0.0,
+      "p1_med": 0.0025,
+      "p2_med": 0.0,
+      "p3_med": 0.0,
+      "kpt_norm_med": 0.0445
+    }
+  },
+  "yolo26n-pose_pruned25_int8ptq": {
+    "complexity": {
+      "macs_g": 2.29,
+      "params_m": 2.659
+    },
+    "engine_size_mb": 34.32,
+    "trt_profile": {
+      "total_layers": 410,
+      "precisions": {
+        "UNKNOWN": 410
+      },
+      "reformat_layers": 211,
+      "fused_q_conv_layers": 87,
+      "layer_types": {
+        "Reformat": 140,
+        "CaskConvolution": 86,
+        "kgen": 76,
+        "NoOp": 75,
+        "CaskPooling": 3,
+        "CaskGemmConvolution": 22,
+        "Shuffle": 2,
+        "gemm": 4,
+        "Resize": 2
+      }
+    },
+    "latency_b1_e2e": {
+      "input_dtype": "torch.float16",
+      "pure_gpu_mean_ms": 2.2955,
+      "pure_gpu_median_ms": 2.2278,
+      "pure_gpu_p95_ms": 2.8195,
+      "pure_gpu_fps": 435.6,
+      "e2e_1920x1440_mean_ms": 5.57,
+      "e2e_1920x1440_fps": 179.5
+    },
+    "proxy_b1": {
+      "batch": 1,
+      "mean_ms": 2.1049,
+      "median_ms": 1.9927,
+      "per_img_ms": 2.1049,
+      "agg_fps": 475.1,
+      "speedup_vs_s": 0.759
+    },
+    "proxy_b10": {
+      "batch": 10,
+      "mean_ms": 4.213,
+      "median_ms": 4.1454,
+      "per_img_ms": 0.4213,
+      "agg_fps": 2373.6,
+      "est_orin_b1_ms": 11.46,
+      "speedup_vs_s": 1.309
+    },
+    "take002_300": {
+      "n_frames": 300,
+      "detected": 300,
+      "unique_ids": 4,
+      "id_switches": 6,
+      "bbox_iou_med": 0.86186,
+      "kpt_px_med": 15.063,
+      "kpt_px_p95": 64.059,
+      "kpt_px_max": 355.005,
+      "kpt_norm_med": 0.0451,
+      "kpt_norm_p95": 0.1976
+    },
+    "take002_150": {
+      "n_frames": 150,
+      "detected": 150,
+      "unique_ids": 4,
+      "id_switches": 6,
+      "bbox_iou_med": 0.83673,
+      "kpt_px_med": 17.851,
+      "kpt_px_p95": 81.293,
+      "kpt_px_max": 355.005,
+      "kpt_norm_med": 0.0554,
+      "kpt_norm_p95": 0.2427
+    },
+    "take002_300_vs_26x": {
+      "n_frames": 300,
+      "detected": 300,
+      "unique_ids": 4,
+      "id_switches": 6,
+      "bbox_iou_med": 0.87316,
+      "kpt_px_med": 15.067,
+      "kpt_px_p95": 64.653,
+      "kpt_px_max": 341.953,
+      "kpt_norm_med": 0.0466,
+      "kpt_norm_p95": 0.193
+    },
+    "validate_stage2b": {
+      "all_mp4": {
+        "n_videos": 145,
+        "tp": 52,
+        "fp": 1,
+        "fn": 52,
+        "tn": 40,
+        "precision": 98.11,
+        "recall": 50.0,
+        "f1": 66.24,
+        "accuracy": 63.45,
+        "t1_pct": 49.7,
+        "t2_pct": 31.0,
+        "t3_pct": 19.3
+      },
+      "subset_77": {
+        "n_videos": 72,
+        "tp": 18,
+        "fp": 0,
+        "fn": 15,
+        "tn": 39,
+        "precision": 100.0,
+        "recall": 54.55,
+        "f1": 70.59,
+        "accuracy": 79.17,
+        "t1_pct": 61.1,
+        "t2_pct": 20.8,
+        "t3_pct": 18.1
+      }
+    },
+    "lab_segments_stage2b": {
+      "n_clips": 59,
+      "tp": 0,
+      "fp": 2,
+      "fn": 31,
+      "tn": 26,
+      "attack_recall": 0.0,
+      "normal_fa": 7.14,
+      "precision": 0.0,
+      "f1": 0.0,
+      "p1_med": 0.002,
+      "p2_med": 0.0,
+      "p3_med": 0.0,
+      "kpt_norm_med": 0.0471
+    }
+  },
+  "yolo26n-pose_pruned25_int8qad": {
+    "complexity": {
+      "macs_g": 2.29,
+      "params_m": 2.659
+    },
+    "engine_size_mb": 34.21,
+    "trt_profile": {
+      "total_layers": 385,
+      "precisions": {
+        "UNKNOWN": 385
+      },
+      "reformat_layers": 186,
+      "fused_q_conv_layers": 87,
+      "layer_types": {
+        "Reformat": 134,
+        "CaskConvolution": 91,
+        "kgen": 76,
+        "NoOp": 58,
+        "CaskPooling": 3,
+        "CaskGemmConvolution": 17,
+        "gemm": 4,
+        "Resize": 2
+      }
+    },
+    "latency_b1_e2e": {
+      "input_dtype": "torch.float16",
+      "pure_gpu_mean_ms": 2.3042,
+      "pure_gpu_median_ms": 2.2077,
+      "pure_gpu_p95_ms": 2.9482,
+      "pure_gpu_fps": 434.0,
+      "e2e_1920x1440_mean_ms": 5.632,
+      "e2e_1920x1440_fps": 177.6
+    },
+    "proxy_b1": {
+      "batch": 1,
+      "mean_ms": 2.2145,
+      "median_ms": 2.0552,
+      "per_img_ms": 2.2145,
+      "agg_fps": 451.6,
+      "speedup_vs_s": 0.721
+    },
+    "proxy_b10": {
+      "batch": 10,
+      "mean_ms": 4.0864,
+      "median_ms": 4.0274,
+      "per_img_ms": 0.4086,
+      "agg_fps": 2447.2,
+      "est_orin_b1_ms": 11.12,
+      "speedup_vs_s": 1.35
+    },
+    "take002_300": {
+      "n_frames": 300,
+      "detected": 300,
+      "unique_ids": 3,
+      "id_switches": 3,
+      "bbox_iou_med": 0.8243,
+      "kpt_px_med": 13.551,
+      "kpt_px_p95": 55.762,
+      "kpt_px_max": 351.578,
+      "kpt_norm_med": 0.0421,
+      "kpt_norm_p95": 0.1587
+    },
+    "take002_150": {
+      "n_frames": 150,
+      "detected": 150,
+      "unique_ids": 3,
+      "id_switches": 3,
+      "bbox_iou_med": 0.80233,
+      "kpt_px_med": 15.891,
+      "kpt_px_p95": 70.123,
+      "kpt_px_max": 351.578,
+      "kpt_norm_med": 0.0517,
+      "kpt_norm_p95": 0.1938
+    },
+    "take002_300_vs_26x": {
+      "n_frames": 300,
+      "detected": 300,
+      "unique_ids": 3,
+      "id_switches": 3,
+      "bbox_iou_med": 0.83417,
+      "kpt_px_med": 13.919,
+      "kpt_px_p95": 57.53,
+      "kpt_px_max": 338.539,
+      "kpt_norm_med": 0.0441,
+      "kpt_norm_p95": 0.161
+    },
+    "validate_stage2b": {
+      "all_mp4": {
+        "n_videos": 145,
+        "tp": 56,
+        "fp": 4,
+        "fn": 48,
+        "tn": 37,
+        "precision": 93.33,
+        "recall": 53.85,
+        "f1": 68.29,
+        "accuracy": 64.14,
+        "t1_pct": 48.3,
+        "t2_pct": 29.0,
+        "t3_pct": 22.8
+      },
+      "subset_77": {
+        "n_videos": 72,
+        "tp": 22,
+        "fp": 4,
+        "fn": 11,
+        "tn": 35,
+        "precision": 84.62,
+        "recall": 66.67,
+        "f1": 74.58,
+        "accuracy": 79.17,
+        "t1_pct": 56.9,
+        "t2_pct": 16.7,
+        "t3_pct": 26.4
+      }
+    },
+    "lab_segments_stage2b": {
+      "n_clips": 59,
+      "tp": 0,
+      "fp": 2,
+      "fn": 31,
+      "tn": 26,
+      "attack_recall": 0.0,
+      "normal_fa": 7.14,
+      "precision": 0.0,
+      "f1": 0.0,
+      "p1_med": 0.0022,
+      "p2_med": 0.0,
+      "p3_med": 0.0,
+      "kpt_norm_med": 0.0456
+    }
+  }
+}

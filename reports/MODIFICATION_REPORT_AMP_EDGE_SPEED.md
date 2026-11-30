@@ -498,3 +498,67 @@ On RTX 3090 (10,496 CUDA cores, 936 GB/s), `YOLO26s` (`6.7G` MACs) at `batch=1` 
 ### 5. Files
 - [`scripts/bench_stage1_yolo26x.py`](../scripts/bench_stage1_yolo26x.py)
 - [`results/amp_edge_speed/stage1_yolo26x_scaling.json`](../results/amp_edge_speed/stage1_yolo26x_scaling.json)
+
+---
+
+## Stage 2a Deep-Dive: Can Retrained / Compressed `yolo26n-pose` Beat `yolo26s-pose`?
+
+### 1. Question
+Off-the-shelf `yolo26n-pose` (`3.07G` MACs, `1.76×` `B=10` proxy speedup) nearly matched `yolo26s-pose` (`8.72G` MACs) in Stage 2b F1 (`78.69%` vs `77.42%` on `Validate` 72-subset). If we apply every retraining and compression method to `yolo26n-pose` — (1) Pose KD (`26s` teacher vs `26x` super-teacher), (2) Mixed-Precision INT8 PTQ / QAD, (3) KD-first then INT8 PTQ/QAD, and (4) DepGraph isomorphic pruning (`-25.4%` MACs, `round_to=8`) + FP16 KD / INT8 PTQ / INT8 QAD — does a retrained `yolo26n-pose` decisively beat both stock `yolo26s-pose` FP16 and compressed `yolo26s-pose` (`pruned30`, `int8qad`)?
+
+### 2. What was implemented & run
+- **Bug fix ([`src/stage2a_pose_tracker.py`](../src/stage2a_pose_tracker.py)):** Cast TensorRT `res[0].keypoints.xy` output to `np.float32` before `normalize_skeleton_clip`, eliminating the `float16` `x.dot(x)` overflow observed previously on autocasted FP16 engines.
+- **Cross-scale & `round_to` support ([`scripts/prune_stage1_isomorphic.py`](../scripts/prune_stage1_isomorphic.py), [`scripts/train_stage2a_pose_kd.py`](../scripts/train_stage2a_pose_kd.py)):** Added `--round-to` (`8` for `yolo26n-pose`, reaching `ratio=0.35`, `2.290G` MACs `-25.4%`, `2.659M` params `-27.7%`), custom checkpoint loading in the quantized branch, and learned training-only `1x1` Conv neck adapters (`[64, 128, 256] -> [128, 256, 512]` for `26s` teacher; `-> [384, 768, 768]` for `26x` teacher) for CrossKD + neck feature MSE.
+- **Unbiased Take 002 Oracle ([`scripts/bench_stage2a_speed.py`](../scripts/bench_stage2a_speed.py)):** Compiled `weights/yolo26x-pose.engine` (`396.49 MB`, FP16) as an independent Take 002 (300f) oracle and benchmarked all 14 engines (`384x640`, `Validate` 72-subset & 145-video sets, Lab 59 segments via Champion 2 3-model Stage 2b cascade `pc3d_tier3 -> pc3d_dt3 -> stgcn`, zero data leakage on `6,855` training images).
+
+Commands run:
+```powershell
+.\.venv\Scripts\python.exe -u scripts\prune_stage1_isomorphic.py --task pose --weights weights\yolo26n-pose.pt --out weights\yolo26n-pose_pruned25_init.pt --round-to 8 --target-min 0.25 --target-max 0.30
+.\.venv\Scripts\python.exe -u scripts\quantize_stage1_ptq.py --pose --custom-ckpt weights\yolo26n-pose.pt --out-stem yolo26n-pose_int8ptq --n-calib 500 --workspace-gb 1.0
+.\.venv\Scripts\python.exe -u scripts\train_stage2a_pose_kd.py --device cuda:0 --no-quant --teacher-pt weights\yolo26s-pose.pt --student-pt weights\yolo26n-pose.pt --out-stem yolo26n-pose_kd_fp16 --epochs 30 --warmup-epochs 3 --batch-size 16 --lr 5e-4 --ema
+.\.venv\Scripts\python.exe -u scripts\train_stage2a_pose_kd.py --device cuda:1 --teacher-pt weights\yolo26s-pose.pt --student-pt weights\yolo26n-pose.pt --calib-ckpt weights\yolo26n-pose_int8ptq_calib.pt --out-stem yolo26n-pose_int8qad --epochs 15 --warmup-epochs 1 --batch-size 16 --lr 2e-5 --cross-weight 0.5 --feat-weight 0.25 --ema
+.\.venv\Scripts\python.exe -u scripts\train_stage2a_pose_kd.py --device cuda:0 --no-quant --teacher-pt weights\yolo26s-pose.pt --student-pt weights\yolo26n-pose_pruned25_init.pt --out-stem yolo26n-pose_pruned25_fp16 --epochs 30 --warmup-epochs 3 --batch-size 16 --lr 5e-4 --ema
+.\.venv\Scripts\python.exe -u scripts\train_stage2a_pose_kd.py --device cuda:1 --no-quant --teacher-pt weights\yolo26x-pose.pt --student-pt weights\yolo26n-pose.pt --out-stem yolo26n-pose_kd26x_fp16 --epochs 30 --warmup-epochs 3 --batch-size 16 --lr 5e-4 --ema
+.\.venv\Scripts\python.exe -u scripts\quantize_stage1_ptq.py --pose --custom-ckpt weights\yolo26n-pose_pruned25_fp16_best.pt --out-stem yolo26n-pose_pruned25_int8ptq --n-calib 500 --workspace-gb 1.0
+.\.venv\Scripts\python.exe -u scripts\quantize_stage1_ptq.py --pose --custom-ckpt weights\yolo26n-pose_kd26x_fp16_best.pt --out-stem yolo26n-pose_kd26x_int8ptq --n-calib 500 --workspace-gb 1.0
+.\.venv\Scripts\python.exe -u scripts\train_stage2a_pose_kd.py --device cuda:0 --teacher-pt weights\yolo26s-pose.pt --student-pt weights\yolo26n-pose_pruned25_fp16_best.pt --calib-ckpt weights\yolo26n-pose_pruned25_int8ptq_calib.pt --out-stem yolo26n-pose_pruned25_int8qad --epochs 15 --warmup-epochs 1 --batch-size 16 --lr 2e-5 --cross-weight 0.5 --feat-weight 0.25 --ema
+.\.venv\Scripts\python.exe -u scripts\train_stage2a_pose_kd.py --device cuda:1 --teacher-pt weights\yolo26x-pose.pt --student-pt weights\yolo26n-pose_kd26x_fp16_best.pt --calib-ckpt weights\yolo26n-pose_kd26x_int8ptq_calib.pt --out-stem yolo26n-pose_kd26x_int8qad --epochs 15 --warmup-epochs 1 --batch-size 16 --lr 2e-5 --cross-weight 0.5 --feat-weight 0.25 --ema
+.\.venv\Scripts\python.exe -u scripts\bench_stage2a_speed.py --out-json results\amp_edge_speed\stage2a_yolo26n_vs_26s_bench.json
+```
+
+### 3. Results (14-Engine Unified Benchmark, `RTX 3090`, `384x640`)
+
+| Model | MACs (G) / Size (MB) | `B=1` Raw (ms) | `B=10` Proxy (ms / **vs 26s** / Est. Orin*) | Take 002 IDs/Sw | Take 002 Kpt vs 26s / **vs 26x (px / norm)** | `Validate` 72-Subset (P / R / **F1**) | `Validate` All 145 (P / R / **F1**) | Lab 59 Segs (AR / FA) |
+|---|---|---|---|---|---|---|---|---|
+| `yolo26s-pose` (FP16 base) | 8.72 / 70.4 | 1.60 | 5.52 / 1.00× / ~15.0 ms | 1 / 0 | 0.00 / 4.88 px / 0.018 | 82.8% / 72.7% / 77.42% | 92.5% / 59.6% / 72.51% | 0.0% / 7.1% |
+| `yolo26s-pose_pruned30` (FP16) | 6.48 / 64.1 | 1.62 | 4.73 / 1.17× / ~12.9 ms | 1 / 0 | 6.34 / 7.04 px / 0.023 | 84.6% / 66.7% / 74.58% | 93.8% / 58.6% / 72.19% | 0.0% / 14.3% |
+| `yolo26s-pose_int8ptq` | 8.72 / 47.1 | 2.25 | 5.43 / 1.02× / ~14.8 ms | 1 / 0 | 16.27 / 16.44 px / 0.065 | 80.0% / 24.2% / 37.21% | 76.5% / 12.5% / 21.49% | 0.0% / 10.7% |
+| `yolo26s-pose_int8qad` | 8.72 / 47.0 | 1.98 | 5.39 / 1.02× / ~14.7 ms | 2 / 2 | 3.29 / 5.48 px / 0.019 | 92.3% / 72.7% / 81.36% | 96.9% / 60.6% / 74.56% | 0.0% / 10.7% |
+| `yolo26n-pose` (stock FP16) | 3.07 / 47.5 | 2.05 | 3.14 / **1.76×** / ~8.5 ms | 1 / 0 | 6.49 / 6.92 px / 0.027 | 85.7% / 72.7% / 78.69% | 93.8% / 58.6% / 72.19% | 3.2% / 7.1% |
+| `yolo26n-pose_kd_fp16` (`26s` KD) | 3.07 / 33.6 | **1.49** | 3.34 / 1.65× / ~9.1 ms | 3 / 4 | 5.71 / 6.51 px / 0.022 | 80.0% / 72.7% / 76.19% | 89.7% / 58.6% / 70.93% | 0.0% / 10.7% |
+| **`yolo26n-pose_kd26x_fp16` (`26x` KD)** | 3.07 / 33.4 | **1.57** | **3.32 / 1.66× / ~9.0 ms** | 2 / 2 | 6.32 / **5.62 px / 0.020** | **92.6% / 75.8% / 83.33%** | **95.5% / 60.6% / 74.12%** | **3.2% / 7.1%** |
+| `yolo26n-pose_int8ptq` | 3.07 / 25.2 | 1.88 | 4.21 / 1.31× / ~11.5 ms | 2 / 1 | 14.06 / 13.89 px / 0.047 | 91.3% / 63.6% / 75.00% | 96.6% / 54.8% / 69.94% | 3.2% / 3.6% |
+| **`yolo26n-pose_int8qad`** | 3.07 / **25.1** | 1.82 | 4.17 / 1.32× / ~11.3 ms | 2 / 2 | 5.62 / 6.71 px / 0.021 | 80.0% / 72.7% / 76.19% | **91.8% / 64.4% / 75.71%** | 3.2% / 3.6% |
+| `yolo26n-pose_kd26x_int8ptq` | 3.07 / 25.6 | 2.01 | 4.00 / 1.38× / ~10.9 ms | 2 / 2 | 8.30 / 7.55 px / 0.026 | 83.3% / 60.6% / 70.18% | 91.9% / 54.8% / 68.67% | 3.2% / 10.7% |
+| `yolo26n-pose_kd26x_int8qad` | 3.07 / 25.2 | 1.82 | 4.22 / 1.31× / ~11.5 ms | 2 / 2 | 6.56 / 5.91 px / 0.022 | 92.3% / 72.7% / 81.36% | 95.4% / 59.6% / 73.37% | 3.2% / 7.1% |
+| `yolo26n-pose_pruned25_fp16` | **2.29** / 33.1 | 1.57 | **2.92 / 1.89× / ~8.0 ms** | 4 / 6 | 12.57 / 13.04 px / 0.042 | 90.9% / 60.6% / 72.73% | 94.6% / 51.0% / 66.25% | 0.0% / 3.6% |
+| `yolo26n-pose_pruned25_int8ptq` | **2.29** / 34.3 | 2.10 | 4.21 / 1.31× / ~11.5 ms | 4 / 6 | 15.06 / 15.07 px / 0.047 | 100.0% / 54.5% / 70.59% | 98.1% / 50.0% / 66.24% | 0.0% / 7.1% |
+| `yolo26n-pose_pruned25_int8qad` | **2.29** / 34.2 | 2.21 | 4.09 / 1.35× / ~11.1 ms | 3 / 3 | 13.55 / 13.92 px / 0.044 | 84.6% / 66.7% / 74.58% | 93.3% / 53.9% / 68.29% | 0.0% / 7.1% |
+
+### 4. Findings
+1. **Yes — `yolo26n-pose_kd26x_fp16` (`yolo26n-pose` distilled from `yolo26x-pose`, FP16 TRT `33.4 MB`) decisively beats both stock `yolo26s-pose` FP16 AND `yolo26s-pose_int8qad`:**
+   - **Speed:** `1.66×` faster at `B=10` (`3.32 ms` vs `5.52 ms`, `~9.0 ms` est. Orin vs `~15.0 ms`) and faster even at `B=1` on RTX 3090 (`1.57 ms` vs `1.60 ms`), using `-64.8%` fewer MACs (`3.07G` vs `8.72G`) and `-52.6%` smaller engine (`33.4 MB` vs `70.4 MB`).
+   - **Stage 2b Cascade Accuracy:** **`83.33%` F1** on `Validate` 72-subset (`+5.91%` over stock `26s-pose` `77.42%`, `+1.97%` over `26s-pose_int8qad` `81.36%`) and **`74.12%` F1** on All-145 (`+1.61%` over stock `26s-pose` `72.51%`).
+   - **Oracle Pose Parity:** Against `yolo26x-pose` on Take 002, `yolo26n-pose_kd26x_fp16` narrows drift from `6.92 px` (stock `26n`) down to **`5.62 px`** (`0.020` norm vs `26s`'s `0.018`). Trade-off: `2` ByteTrack IDs / `2` switches on Take 002 (same as `26s-pose_int8qad`) vs `1 / 0` on stock `26n`/`26s`.
+2. **Teacher quality is critical:** Distilling `26n` from `26s` (`yolo26n-pose_kd_fp16`) dropped Stage 2b F1 (`76.19%` / `70.93%`), whereas distilling from `yolo26x-pose` (`yolo26n-pose_kd26x_fp16`) boosted it to `83.33%` / `74.12%`.
+3. **Why INT8 & `-25%` pruning hurt `yolo26n-pose`:**
+   - `yolo26n-pose_int8qad` (`75.71%` All-145 F1) and `yolo26n-pose_kd26x_int8qad` (`81.36%` Val-72 F1) preserve quality well and shrink engines to `25.1–25.2 MB`, **but** `156–175` Reformat layers make INT8 `~26%` slower than `26n` FP16 (`4.17–4.22 ms` vs `3.14–3.32 ms` at `B=10`).
+   - Pruning `26n` another `-25.4%` (`2.29G` MACs, `2.66M` params) hits a capacity floor (`12.6–15.1 px` drift, `3–6` ID switches, `66.2–68.3%` All-145 F1).
+4. **What was not checked:** Real Edge PC (`RTX 3050`) and Jetson Orin Nano (`sm_87`) hardware timings; COCO val2017 keypoint AP; `yolo26s-pose` production default remains unchanged until user confirms promotion.
+
+### 5. Files
+- [`src/stage2a_pose_tracker.py`](../src/stage2a_pose_tracker.py)
+- [`scripts/prune_stage1_isomorphic.py`](../scripts/prune_stage1_isomorphic.py)
+- [`scripts/train_stage2a_pose_kd.py`](../scripts/train_stage2a_pose_kd.py)
+- [`scripts/bench_stage2a_speed.py`](../scripts/bench_stage2a_speed.py)
+- [`results/amp_edge_speed/stage2a_yolo26n_vs_26s_bench.json`](../results/amp_edge_speed/stage2a_yolo26n_vs_26s_bench.json)

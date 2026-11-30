@@ -18,6 +18,7 @@ Measures:
     data/lab_recordings/2026-10-31/segments/*.avi (59 clips)
 """
 
+import argparse
 import glob
 import json
 import os
@@ -86,6 +87,60 @@ MODELS = [
         "engine": "weights/yolo26s-pose_int8qad.engine",
         "pt": "weights/yolo26s-pose.pt",
         "calib": "weights/yolo26s-pose_int8qad_best.pt",
+    },
+    {
+        "label": "yolo26n-pose_kd_fp16",
+        "engine": "weights/yolo26n-pose_kd_fp16.engine",
+        "pt": "weights/yolo26n-pose_kd_fp16_best.pt",
+        "calib": None,
+    },
+    {
+        "label": "yolo26n-pose_kd26x_fp16",
+        "engine": "weights/yolo26n-pose_kd26x_fp16.engine",
+        "pt": "weights/yolo26n-pose_kd26x_fp16_best.pt",
+        "calib": None,
+    },
+    {
+        "label": "yolo26n-pose_int8ptq",
+        "engine": "weights/yolo26n-pose_int8ptq.engine",
+        "pt": "weights/yolo26n-pose.pt",
+        "calib": "weights/yolo26n-pose_int8ptq_calib.pt",
+    },
+    {
+        "label": "yolo26n-pose_int8qad",
+        "engine": "weights/yolo26n-pose_int8qad.engine",
+        "pt": "weights/yolo26n-pose.pt",
+        "calib": "weights/yolo26n-pose_int8qad_best.pt",
+    },
+    {
+        "label": "yolo26n-pose_kd26x_int8ptq",
+        "engine": "weights/yolo26n-pose_kd26x_int8ptq.engine",
+        "pt": "weights/yolo26n-pose_kd26x_fp16_best.pt",
+        "calib": "weights/yolo26n-pose_kd26x_int8ptq_calib.pt",
+    },
+    {
+        "label": "yolo26n-pose_kd26x_int8qad",
+        "engine": "weights/yolo26n-pose_kd26x_int8qad.engine",
+        "pt": "weights/yolo26n-pose_kd26x_fp16_best.pt",
+        "calib": "weights/yolo26n-pose_kd26x_int8qad_best.pt",
+    },
+    {
+        "label": "yolo26n-pose_pruned25_fp16",
+        "engine": "weights/yolo26n-pose_pruned25_fp16.engine",
+        "pt": "weights/yolo26n-pose_pruned25_fp16_best.pt",
+        "calib": None,
+    },
+    {
+        "label": "yolo26n-pose_pruned25_int8ptq",
+        "engine": "weights/yolo26n-pose_pruned25_int8ptq.engine",
+        "pt": "weights/yolo26n-pose_pruned25_fp16_best.pt",
+        "calib": "weights/yolo26n-pose_pruned25_int8ptq_calib.pt",
+    },
+    {
+        "label": "yolo26n-pose_pruned25_int8qad",
+        "engine": "weights/yolo26n-pose_pruned25_int8qad.engine",
+        "pt": "weights/yolo26n-pose_pruned25_fp16_best.pt",
+        "calib": "weights/yolo26n-pose_pruned25_int8qad_best.pt",
     },
 ]
 
@@ -372,20 +427,39 @@ def eval_stage2b_lab_segments(tracker: Stage2aPoseTracker, stage2b: Stage2bStair
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--out-json", type=str, default=os.path.join(REPO_DIR, "results", "amp_edge_speed", "stage2a_yolo26n_vs_26s_bench.json"))
+    parser.add_argument("--oracle-engine", type=str, default=os.path.join(REPO_DIR, "weights", "yolo26x-pose.engine"))
+    args = parser.parse_args()
+
+    out_json = args.out_json if os.path.isabs(args.out_json) else os.path.join(REPO_DIR, args.out_json)
+    oracle_path = args.oracle_engine if os.path.isabs(args.oracle_engine) else os.path.join(REPO_DIR, args.oracle_engine)
+
     val_videos = _collect_validate_videos()
     seg_paths = sorted(glob.glob(os.path.join(REPO_DIR, "data", "lab_recordings", "2026-10-31", "segments", "*.avi")))
     take002_path = os.path.join(REPO_DIR, "data", "lab_recordings", "2026-10-31", "raw", "002_checkerboard_142846.avi")
     print(f"[BENCH] Validate videos={len(val_videos)} (77-subset={sum(1 for v in val_videos if v['in_77'])}), Lab segments={len(seg_paths)}", flush=True)
+
+    take002_oracle = None
+    if oracle_path and os.path.exists(oracle_path):
+        print(f"[ORACLE] Extracting Take 002 (300f) via {os.path.basename(oracle_path)}...", flush=True)
+        oracle_trk = Stage2aPoseTracker(weights_path=oracle_path)
+        ok_k, ok_b, ok_t = _extract_video_kpts(oracle_trk, take002_path, use_crop_4_3=True, max_frames=300)
+        take002_oracle = {"kpts": ok_k, "boxes": ok_b, "tids": ok_t}
+        del oracle_trk
+        torch.cuda.empty_cache()
 
     stage2b = Stage2bStaircaseEngine(backend="tensorrt")
     results = {}
     take002_base = None
     base_seg_kpts = None
 
-    for spec in MODELS:
+    active_models = [spec for spec in MODELS if os.path.exists(os.path.join(REPO_DIR, spec["engine"]))]
+    print(f"[BENCH] Active models={len(active_models)}/{len(MODELS)}", flush=True)
+
+    for spec in active_models:
         label = spec["label"]
         engine_path = os.path.join(REPO_DIR, spec["engine"])
-        assert os.path.exists(engine_path), f"Missing engine: {engine_path}"
         print(f"\n==================== {label} ====================", flush=True)
 
         comp = count_model_complexity(spec["pt"])
@@ -405,6 +479,7 @@ def main():
             take002_base = t002_out
         parity_300 = compute_take002_parity(take002_base, t002_out, 300)
         parity_150 = compute_take002_parity(take002_base, t002_out, 150)
+        parity_300_vs_26x = compute_take002_parity(take002_oracle, t002_out, 300) if take002_oracle is not None else None
 
         val_res = eval_stage2b_validate(tracker, stage2b, val_videos)
         seg_res, seg_k = eval_stage2b_lab_segments(tracker, stage2b, seg_paths, base_seg_kpts)
@@ -420,11 +495,14 @@ def main():
             "proxy_b10": r_b10,
             "take002_300": parity_300,
             "take002_150": parity_150,
+            "take002_300_vs_26x": parity_300_vs_26x,
             "validate_stage2b": val_res,
             "lab_segments_stage2b": seg_res,
         }
         print(f"  Latency B=1 raw={r_b1['mean_ms']}ms | E2E={lat_b1['e2e_1920x1440_mean_ms']}ms | B=10={r_b10['mean_ms']}ms", flush=True)
-        print(f"  Take002(300): {parity_300}", flush=True)
+        print(f"  Take002(300 vs 26s): {parity_300}", flush=True)
+        if parity_300_vs_26x is not None:
+            print(f"  Take002(300 vs 26x): {parity_300_vs_26x}", flush=True)
         print(f"  Validate(77): {val_res['subset_77']} | All({len(val_videos)}): {val_res['all_mp4']}", flush=True)
         print(f"  LabSegs(59):  {seg_res}", flush=True)
 
@@ -438,10 +516,10 @@ def main():
         r["proxy_b1"]["speedup_vs_s"] = round(base_b1 / r["proxy_b1"]["mean_ms"], 3)
         r["proxy_b10"]["speedup_vs_s"] = round(base_b10 / r["proxy_b10"]["mean_ms"], 3)
 
-    os.makedirs(os.path.dirname(OUT_JSON), exist_ok=True)
-    with open(OUT_JSON, "w", encoding="utf-8") as f:
+    os.makedirs(os.path.dirname(out_json), exist_ok=True)
+    with open(out_json, "w", encoding="utf-8") as f:
         json.dump(results, f, indent=2)
-    print(f"\n[SAVED] {OUT_JSON}", flush=True)
+    print(f"\n[SAVED] {out_json}", flush=True)
 
 
 if __name__ == "__main__":
