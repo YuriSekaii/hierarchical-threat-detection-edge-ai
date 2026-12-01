@@ -221,10 +221,10 @@ def load_sample_frames(n_frames: int = 30):
 def bench_e2e(engine_path: str, stage: str, frames, warmup: int = 20, iters: int = 100) -> dict:
     if stage == "stage1":
         runner = Stage1WeaponDetector(weights_path=engine_path, conf_threshold=0.22, gpu_preprocess=False)
-        fn = runner.detect_frame
+        fn = runner.predict
     else:
         runner = Stage2aPoseTracker(weights_path=engine_path, gpu_preprocess=False)
-        fn = runner.process_frame
+        fn = runner.extract_actor_pose
 
     for i in range(warmup):
         _ = fn(frames[i % len(frames)])
