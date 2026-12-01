@@ -201,7 +201,11 @@ def bench_pure_gpu(engine, warmup: int = 50, iters: int = 300) -> dict:
 
 
 def load_sample_frames(n_frames: int = 30):
-    avi = os.path.join(REPO_DIR, "data", "lab_recordings", "2026-10-31", "raw", "002_checkerboard_142846.avi")
+    candidates = [
+        os.path.join(REPO_DIR, "data", "lab_recordings", "2026-10-31", "raw", "002_checkerboard_142846.avi"),
+        os.path.join(REPO_DIR, "data", "lab_recordings", "2026-10-31", "calib", "002_checkerboard_142846.avi"),
+    ]
+    avi = next((p for p in candidates if os.path.exists(p)), candidates[0])
     cap = cv2.VideoCapture(avi)
     frames = []
     while len(frames) < n_frames:
