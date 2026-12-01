@@ -199,9 +199,14 @@ def main():
     parser.add_argument("--round-to", type=int, default=32)
     args = parser.parse_args()
 
-    yolo = YOLO(args.weights, task=args.task)
-    base_model = yolo.model.cpu().float().eval()
-    names = yolo.names if isinstance(yolo.names, dict) else dict(enumerate(yolo.names))
+    ckpt_obj = torch.load(args.weights, map_location="cpu", weights_only=False)
+    if isinstance(ckpt_obj, dict) and "model" in ckpt_obj and "train_args" not in ckpt_obj:
+        base_model = ckpt_obj["model"].cpu().float().eval()
+        names = ckpt_obj.get("names", {0: "person"})
+    else:
+        yolo = YOLO(args.weights, task=args.task)
+        base_model = yolo.model.cpu().float().eval()
+        names = yolo.names if isinstance(yolo.names, dict) else dict(enumerate(yolo.names))
     example_inputs = torch.randn(1, 3, 384, 640)
 
     base_macs, base_params = tp.utils.count_ops_and_params(base_model, example_inputs)

@@ -142,6 +142,18 @@ MODELS = [
         "pt": "weights/yolo26n-pose_pruned25_fp16_best.pt",
         "calib": "weights/yolo26n-pose_pruned25_int8qad_best.pt",
     },
+    {
+        "label": "yolo26n-pose_pruned25_kd26x_fp16",
+        "engine": "weights/yolo26n-pose_pruned25_kd26x_fp16.engine",
+        "pt": "weights/yolo26n-pose_pruned25_kd26x_fp16_best.pt",
+        "calib": None,
+    },
+    {
+        "label": "yolo26n-pose_kd26x_pruned25_fp16",
+        "engine": "weights/yolo26n-pose_kd26x_pruned25_fp16.engine",
+        "pt": "weights/yolo26n-pose_kd26x_pruned25_fp16_best.pt",
+        "calib": None,
+    },
 ]
 
 
@@ -430,6 +442,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--out-json", type=str, default=os.path.join(REPO_DIR, "results", "amp_edge_speed", "stage2a_yolo26n_vs_26s_bench.json"))
     parser.add_argument("--oracle-engine", type=str, default=os.path.join(REPO_DIR, "weights", "yolo26x-pose.engine"))
+    parser.add_argument("--only", nargs="*", default=None, help="Run only these model labels and merge into existing --out-json")
     args = parser.parse_args()
 
     out_json = args.out_json if os.path.isabs(args.out_json) else os.path.join(REPO_DIR, args.out_json)
@@ -455,6 +468,23 @@ def main():
     base_seg_kpts = None
 
     active_models = [spec for spec in MODELS if os.path.exists(os.path.join(REPO_DIR, spec["engine"]))]
+    if args.only:
+        only_set = set(args.only)
+        if os.path.exists(out_json):
+            with open(out_json, "r", encoding="utf-8") as f:
+                results = json.load(f)
+        base_engine = os.path.join(REPO_DIR, "weights", "yolo26s-pose.engine")
+        print(f"[BASE REF] Extracting Take 002 & lab segment refs via {os.path.basename(base_engine)}...", flush=True)
+        base_trk = Stage2aPoseTracker(weights_path=base_engine)
+        bk, bb, bt = _extract_video_kpts(base_trk, take002_path, use_crop_4_3=True, max_frames=300)
+        take002_base = {"kpts": bk, "boxes": bb, "tids": bt}
+        base_seg_kpts = {
+            os.path.basename(vp): _extract_video_kpts(base_trk, vp, use_crop_4_3=True)[0]
+            for vp in seg_paths
+        }
+        del base_trk
+        torch.cuda.empty_cache()
+        active_models = [spec for spec in active_models if spec["label"] in only_set]
     print(f"[BENCH] Active models={len(active_models)}/{len(MODELS)}", flush=True)
 
     for spec in active_models:
