@@ -2,7 +2,7 @@
 src/stage2a_pose_tracker.py
 
 Component 3: Stage 2a Kinematic Pose Estimator & Multi-Person Tracking Guard (TensorRT Accelerated).
-Extracts 17 COCO skeletal keypoints via YOLO26s-Pose compiled to native TensorRT .engine binary.
+Extracts 17 COCO skeletal keypoints via YOLO26x-Distilled YOLO26n-Pose FP16 compiled to native TensorRT .engine binary.
 Locks tracking onto the verified threat actor using ByteTrack and spatial-temporal continuity.
 Applies torso-scale normalization (L_torso) and 1D Gaussian temporal smoothing.
 Strict GPU enforcement (No CPU fallback).
@@ -27,6 +27,10 @@ from src.skeleton_utils import (
 )
 from src.engine_builder import ensure_engine, get_hardware_precision
 from src.gpu_preprocess import default_gpu_preprocess, letterbox_bgr_to_tensor, unletterbox_boxes, unletterbox_keypoints
+
+STAGE2A_DEFAULT_STEM = "yolo26n-pose_kd26x_fp16_best"
+STAGE2A_DEFAULT_TRT_STEM = "yolo26n-pose_kd26x_fp16"
+STAGE2A_DEFAULT_TRT_ONNX = f"{STAGE2A_DEFAULT_TRT_STEM}_fp16.onnx"
 
 
 def compute_iou(box1: List[float], box2: List[float]) -> float:
@@ -90,21 +94,21 @@ class Stage2aPoseTracker:
         weights_dir = os.path.join(repo_dir, "weights")
 
         if self.backend == "pytorch":
-            self.weights_path = weights_path or os.path.join(weights_dir, "yolo26s-pose.pt")
+            self.weights_path = weights_path or os.path.join(weights_dir, f"{STAGE2A_DEFAULT_STEM}.pt")
             if not os.path.exists(self.weights_path):
                 raise FileNotFoundError(f"[STAGE 2a] PyTorch pose weights not found at: {self.weights_path}")
-            print(f"[STAGE 2a] Loading YOLO26s-Pose (PyTorch Eager) from {os.path.basename(self.weights_path)} on {self.device}...")
+            print(f"[STAGE 2a] Loading YOLO26n-Pose KD26x (PyTorch Eager) from {os.path.basename(self.weights_path)} on {self.device}...")
             self.pose_model = YOLO(self.weights_path, task="pose")
             self.pose_model.to(self.device)
             print("          -> Stage 2a Initialized (Tracker=ByteTrack, PyTorch Eager)")
         else:
-            onnx_path = os.path.join(weights_dir, "yolo26s-pose.onnx")
-            engine_path = weights_path or os.path.join(weights_dir, "yolo26s-pose.engine")
+            onnx_path = os.path.join(weights_dir, STAGE2A_DEFAULT_TRT_ONNX)
+            engine_path = weights_path or os.path.join(weights_dir, f"{STAGE2A_DEFAULT_TRT_STEM}.engine")
 
             metadata = {
-                "description": "YOLO26s-Pose 17-Keypoint Extractor",
+                "description": "FP16 YOLO26x-Distilled YOLO26n-Pose 17-Keypoint Extractor (yolo26n-pose_kd26x_fp16)",
                 "author": "Ultralytics",
-                "date": "2026-09-19",
+                "date": "2026-12-01",
                 "version": "8.4.9",
                 "license": "AGPL-3.0",
                 "docs": "https://docs.ultralytics.com",
@@ -126,7 +130,7 @@ class Stage2aPoseTracker:
             )
 
             prec, _ = get_hardware_precision()
-            print(f"[STAGE 2a] Loading YOLO26s-Pose TensorRT Engine ({prec}) on {self.device}...")
+            print(f"[STAGE 2a] Loading YOLO26n-Pose KD26x TensorRT Engine ({prec}) on {self.device}...")
             try:
                 self.pose_model = YOLO(self.engine_path, task="pose")
             except Exception as e:

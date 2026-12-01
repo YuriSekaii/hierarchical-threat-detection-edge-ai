@@ -9,8 +9,8 @@ echo   MODE: NATIVE NVIDIA TENSORRT 11.3 (HIGH-PERFORMANCE INFERENCE)
 echo ===============================================================================
 echo.
 echo [INFO] Pipeline Stack:
-echo        - Stage 1: Distilled YOLO26s (Mixed-Precision INT8 PTQ TensorRT Engine, Hungarian NMS-Free)
-echo        - Stage 2a: YOLO26s-Pose + ByteTrack Actor Locking (TensorRT Engine)
+echo        - Stage 1: Distilled YOLO26n FP16 (stage1_yolo26n_kd26x_fp16 TensorRT Engine, Hungarian NMS-Free)
+echo        - Stage 2a: Distilled YOLO26n-Pose FP16 + ByteTrack Actor Locking (yolo26n-pose_kd26x_fp16 TensorRT Engine)
 echo        - Stage 2b: Champion 2 Staircase Cascade (PoseConv3D T3 -^> DT3 -^> ST-GCN)
 echo        - Buffer:  In-Memory TurboJPEG Ring Buffer (~188.5 MB RAM)
 echo.

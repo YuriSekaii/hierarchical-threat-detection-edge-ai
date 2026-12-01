@@ -4,8 +4,8 @@ src/inference_production_pipeline.py
 Production End-to-End Real-Time Surveillance Pipeline (Version 6.20 - Decoupled Multi-UI & TensorRT).
 Modular Orchestrator integrating:
 1. Hybrid Hot-Ring + Async TurboJPEG Buffer (src/pipeline_buffer.py) -> 0.0 ms hot window access, ~188.5 MB RAM
-2. Stage 1 Handheld Weapon Detector (src/stage1_detector.py) -> Distilled YOLO26s (TensorRT NMS-Free, 86.88% F1, 5.45 ms)
-3. Stage 2a Pose Tracker (src/stage2a_pose_tracker.py) -> YOLO26s-Pose TensorRT + ByteTrack Actor Locking + Torso Normalization
+2. Stage 1 Handheld Weapon Detector (src/stage1_detector.py) -> Distilled YOLO26n FP16 (TensorRT NMS-Free, stage1_yolo26n_kd26x_fp16)
+3. Stage 2a Pose Tracker (src/stage2a_pose_tracker.py) -> Distilled YOLO26n-Pose FP16 TensorRT (yolo26n-pose_kd26x_fp16) + ByteTrack Actor Locking + Torso Normalization
 4. Stage 2b Staircase Cascade (src/stage2b_staircase.py) -> Champion 2 TensorRT (PoseConv3D T3 -> Distilled T3 -> ST-GCN, 1.0000 F1)
 
 Architectural Upgrades (v6.20):

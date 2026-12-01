@@ -19,4 +19,4 @@
 - TensorRT engines run at 384x640 on both PCs.
 - Stage 2 tests use the three-model recipe (ST-GCN, PoseConv3D, distilled PoseConv3D), not a substitute model.
 - `ultralytics` is only in `.venv`; on Windows train with `workers=0` unless the script has a `__main__` guard.
-- Current Stage 1 baseline: Mixed-Precision INT8 Entropy PTQ (`weights/stage1_repro846_kdgtclean_p250_int8ptq.engine`, blueprint `weights/stage1_repro846_kdgtclean_p250_int8ptq_fp16.onnx`, `conf=0.22`, `nms_iou=0.50`, `384x640`); PyTorch eager fallback remains `weights/stage1_repro846_kdgtclean_p250.pt`. Stage 2a (`yolo26s-pose`) and Stage 2b stay FP16.
+- Current baselines: Stage 1 FP16 YOLO26x-distilled YOLO26n (`weights/stage1_yolo26n_kd26x_fp16.engine`, blueprint `weights/stage1_yolo26n_kd26x_fp16_fp16.onnx`, `conf=0.22`, `nms_iou=0.50`, `384x640`; PyTorch fallback `weights/stage1_yolo26n_kd26x_fp16_best.pt`), Stage 2a FP16 YOLO26x-distilled YOLO26n-pose (`weights/yolo26n-pose_kd26x_fp16.engine`, blueprint `weights/yolo26n-pose_kd26x_fp16_fp16.onnx`; PyTorch fallback `weights/yolo26n-pose_kd26x_fp16_best.pt`), and Stage 2b FP16 three-model cascade.

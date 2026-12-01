@@ -672,3 +672,77 @@ How do all 31 Stage 1 (`15`) and Stage 2a (`16`) FP16 / Pruned / Mixed-Precision
 - [`scripts/bench_stage1_yolo26n_acc.py`](../scripts/bench_stage1_yolo26n_acc.py)
 - [`results/amp_edge_speed/stage1_yolo26n_accuracy.json`](../results/amp_edge_speed/stage1_yolo26n_accuracy.json)
 - [`results/amp_edge_speed/rtx3050_edge_bench.json`](../results/amp_edge_speed/rtx3050_edge_bench.json)
+
+
+---
+
+## RTX 3050 Windows WDDM Launch Floor vs CUDA Graph Profiling (All 31 Models)
+
+### 1. Question
+Why did smaller (`YOLO26n`) and pruned (`pruned30_v2`, `pruned25`) TensorRT engines appear equal to or slower than `YOLO26s` in normal `execute_async_v3` latency on Edge PC RTX 3050 (`2.65–3.50 ms` vs `2.67 ms`), and does eliminating per-layer CPU launch overhead with CUDA Graph expose their true GPU speed?
+
+### 2. What was run
+- Executed read-only CUDA-event normal `execute_async_v3` + `trt.IProfiler` + `torch.cuda.CUDAGraph` replay (`50` warmup, `300` timed iterations, `B=1`, `384x640`) across all 31 already-compiled `.engine` files on Edge PC (`NVIDIA GeForce RTX 3050`, `sm_86`, TensorRT `11.4.0.106`), saving `cuda_graph_b1` into [`results/amp_edge_speed/rtx3050_edge_bench.json`](../results/amp_edge_speed/rtx3050_edge_bench.json).
+
+### 3. Results (Normal vs CUDA Graph `B=1`, `RTX 3050`)
+
+| Model | Stage | Layers | Normal `execute_async_v3` (mean ms) | **CUDA Graph (med / mean ms)** | **Graph FPS / vs `26s` FP16** | Key Quality Metric |
+|---|---|---:|---:|---:|---:|---|
+| `stage1_26s_fp16` | S1 | 243 | 2.671 | 1.982 / 2.320 | 431.1 / 1.00× | GT 69.24% F1, 89.58% R |
+| `stage1_26s_int8ptq` (`@0.22`) | S1 | 329 | 4.380 | 2.223 / 2.607 | 383.7 / 0.89× | GT 71.22% F1, 91.25% R |
+| `stage1_26s_int8qad_v2` | S1 | 330 | 4.548 | 2.048 / 2.403 | 416.2 / 0.97× | GT 70.18% F1, 91.67% R |
+| `stage1_26s_pruned30_v2_fp16` | S1 | 250 | 3.503 | 1.795 / 2.103 | 475.6 / 1.10× | GT **78.91%** F1, 84.17% R |
+| `stage1_26s_pruned30_v2_int8ptq` | S1 | 327 | 3.710 | 1.876 / 2.191 | 456.4 / 1.06× | GT 72.89% F1, 66.67% R |
+| `stage1_26s_pruned30_v2_int8qad` | S1 | 348 | 3.609 | 1.817 / 2.124 | 470.8 / 1.09× | GT 75.94% F1, 79.58% R |
+| **`stage1_26n_kd26x_fp16`** | S1 | **226** | 2.844 | **1.089 / 1.319** | **758.0 / 1.76×** | GT 74.59% F1 (`74.91%` `@0.22`), Lab **40.84%** |
+| `stage1_26n_pruned25_kd26x_fp16` | S1 | 248 | 3.459 | 1.026 / 1.196 | 836.2 / 1.94× | GT 69.03% F1, 72.92% R |
+| `stage1_26n_kd26x_pruned25_fp16` | S1 | 238 | 2.652 | **1.017 / 1.181** | **846.7 / 1.96×** | GT 70.40% F1, 73.33% R |
+| `stage1_26n_kd26x_int8ptq` | S1 | 348 | 3.987 | 1.378 / 1.618 | 618.1 / 1.43× | GT 74.41% F1, 72.08% R |
+| `stage1_26n_pruned25_kd26x_int8ptq` | S1 | 374 | 4.230 | 1.493 / 1.741 | 574.4 / 1.33× | GT 70.14% F1, 64.58% R |
+| `stage1_26n_kd26x_pruned25_int8ptq` | S1 | 373 | 4.385 | 1.470 / 1.709 | 585.0 / 1.36× | GT 67.12% F1, 61.67% R |
+| `stage1_26n_kd26x_int8qad` | S1 | 365 | 4.008 | 1.409 / 1.664 | 600.8 / 1.39× | GT 73.08% F1, 79.17% R |
+| `stage1_26n_pruned25_kd26x_int8qad` | S1 | 381 | 4.308 | 1.471 / 1.702 | 587.5 / 1.36× | GT 68.51% F1, 67.08% R |
+| `stage1_26n_kd26x_pruned25_int8qad` | S1 | 364 | 4.475 | 1.476 / 1.735 | 576.4 / 1.34× | GT 68.97% F1, 70.83% R |
+| `stage2a_26s_fp16` | S2a | 262 | 3.186 | 2.168 / 2.543 | 393.3 / 1.00× | Val-72 77.42% / All-145 72.51% F1 |
+| `stage2a_26s_pruned30_fp16` | S2a | 262 | 3.147 | 1.810 / 2.130 | 469.4 / 1.19× | Val-72 74.58% / All-145 72.19% F1 |
+| `stage2a_26s_int8ptq` | S2a | 365 | 4.466 | 2.300 / 2.688 | 372.0 / 0.95× | Val-72 37.21% / All-145 21.49% F1 |
+| `stage2a_26s_int8qad` | S2a | 335 | 4.172 | 2.287 / 2.666 | 375.1 / 0.95× | Val-72 81.36% / All-145 74.56% F1 |
+| `stage2a_26n_stock_fp16` | S2a | 255 | 3.337 | 1.248 / 1.460 | 684.9 / 1.74× | Val-72 78.69% / All-145 72.19% F1 |
+| `stage2a_26n_kd26s_fp16` | S2a | 250 | 2.957 | 1.233 / 1.437 | 695.7 / 1.77× | Val-72 76.19% / All-145 70.93% F1 |
+| **`stage2a_26n_kd26x_fp16`** | S2a | 260 | 3.008 | **1.210 / 1.410** | **709.1 / 1.80×** | Val-72 **83.33%** / All-145 74.12% F1 |
+| `stage2a_26n_int8ptq` | S2a | 392 | 4.224 | 1.663 / 1.937 | 516.4 / 1.31× | Val-72 75.00% / All-145 69.94% F1 |
+| `stage2a_26n_int8qad` | S2a | 366 | 4.379 | 1.695 / 1.985 | 503.8 / 1.28× | Val-72 76.19% / All-145 **75.71%** F1 |
+| `stage2a_26n_kd26x_int8ptq` | S2a | 378 | 4.338 | 1.574 / 1.835 | 544.8 / 1.39× | Val-72 70.18% / All-145 68.67% F1 |
+| `stage2a_26n_kd26x_int8qad` | S2a | 380 | 4.565 | 1.550 / 1.807 | 553.4 / 1.41× | Val-72 81.36% / All-145 73.37% F1 |
+| `stage2a_26n_pruned25_fp16` | S2a | 259 | 3.089 | **1.113 / 1.285** | **778.1 / 1.98×** | Val-72 72.73% / All-145 66.25% F1 |
+| `stage2a_26n_pruned25_kd26x_fp16` | S2a | 277 | 2.945 | 1.130 / 1.304 | 767.1 / 1.95× | Val-72 70.37% / All-145 61.94% F1 |
+| `stage2a_26n_kd26x_pruned25_fp16` | S2a | 258 | 4.043 | 1.139 / 1.324 | 755.0 / 1.92× | Val-72 75.47% / All-145 67.09% F1 |
+| `stage2a_26n_pruned25_int8ptq` | S2a | 397 | 5.385 | 1.722 / 2.005 | 498.7 / 1.27× | Val-72 70.59% / All-145 66.24% F1 |
+| `stage2a_26n_pruned25_int8qad` | S2a | 405 | 4.949 | 1.670 / 1.938 | 516.0 / 1.31× | Val-72 74.58% / All-145 68.29% F1 |
+
+### 4. Findings
+1. **Windows WDDM kernel-launch overhead (~2.5 ms) masked all FP16 Nano and pruning speedups:** Launching ~226–250 TensorRT layers individually via `execute_async_v3` caps RTX 3050 latency at ~2.5 ms regardless of compute load, and asymmetric `C3k2Pruned` splits added `+7..+22` layers that increased launch time (`pruned30_v2` `3.50 ms` vs `26s` `2.67 ms`). CUDA Graph replay removes per-layer CPU dispatch, revealing true GPU speedups: **`1.76×`** for `stage1_26n_kd26x_fp16` (`1.319 ms`, `758 FPS`), **`1.96×`** for `stage1_26n_kd26x_pruned25_fp16` (`1.181 ms`, `847 FPS`), and **`1.80×`** for `stage2a_26n_kd26x_fp16` (`1.410 ms`, `709 FPS`).
+2. **INT8 stays genuinely slower than FP16 at `B=1` on RTX 3050 even under CUDA Graph:** Extra `QuantizeLinear` / `Reformat` layers (`+86..+150` layers) add more GPU execution cost than INT8 Tensor Cores save on tiny `B=1` `384x640` convolutions (`26n` INT8 `1.62–1.74 ms` vs FP16 `1.18–1.32 ms`).
+3. **What was not checked:** Production `src/` currently still dispatches through Ultralytics `AutoBackend` (`execute_v2`, non-CUDA-Graph), and Jetson Orin Nano (`sm_87`) real hardware has not been timed.
+
+---
+
+## Baseline Promotion: `YOLO26n` FP16 (`kd26x_fp16`) for Stage 1 & Stage 2a
+
+Promoted the two FP16 `YOLO26x`-distilled `YOLO26n` models as the new pipeline defaults (`384x640`, `conf=0.22`, `nms_iou=0.50`, Stage 2b FP16 cascade unchanged):
+- **Stage 1:** `weights/stage1_yolo26n_kd26x_fp16.engine` (blueprint `weights/stage1_yolo26n_kd26x_fp16_fp16.onnx`, PyTorch fallback `weights/stage1_yolo26n_kd26x_fp16_best.pt`)
+- **Stage 2a:** `weights/yolo26n-pose_kd26x_fp16.engine` (blueprint `weights/yolo26n-pose_kd26x_fp16_fp16.onnx`, PyTorch fallback `weights/yolo26n-pose_kd26x_fp16_best.pt`)
+
+### Files Updated
+- [`src/stage1_detector.py`](../src/stage1_detector.py), [`src/stage2a_pose_tracker.py`](../src/stage2a_pose_tracker.py), [`src/inference_production_pipeline.py`](../src/inference_production_pipeline.py), [`run_webcam_tensorrt.bat`](../run_webcam_tensorrt.bat), [`run_webcam_pytorch.bat`](../run_webcam_pytorch.bat), [`AGENTS.md`](../AGENTS.md)
+
+### Verification (`Lab PC RTX 3090`, `384x640`)
+- `.\.venv\Scripts\python.exe -m py_compile src\stage1_detector.py src\stage2a_pose_tracker.py src\inference_production_pipeline.py scripts\validate_stage1_ground_truth.py` -> exit `0`
+- `.\.venv\Scripts\python.exe tests\test_gpu_preprocess.py` -> `4/4 OK`
+- `.\.venv\Scripts\python.exe scripts\validate_stage1_ground_truth.py` (default `stage1_yolo26n_kd26x_fp16.engine`, `Conf=0.22`, `IoU=0.20`):
+  - `OOD`: `FP=18, TN=103` (`Spec 85.12%`)
+  - `With_Coat`: `P 73.65% | R 81.46% | F1 77.36%` (`TP=123, FP=44, FN=28, TN=164`)
+  - `Without_Coat`: `P 68.38% | R 89.89% | F1 77.67%` (`TP=80, FP=37, FN=9, TN=120`)
+  - **`Overall`:** `Acc 81.27% | P 67.22% | R 84.58% | F1 74.91% | Spec 79.63%` (`TP=203, FP=99, FN=37, TN=387`)
+- `.\.venv\Scripts\python.exe src\inference_production_pipeline.py --dry-run --backend tensorrt` -> `VERIFIED FUNCTIONAL` (`120` frames)
+- `.\.venv\Scripts\python.exe src\inference_production_pipeline.py --dry-run --backend pytorch` -> `VERIFIED FUNCTIONAL` (`120` frames)

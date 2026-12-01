@@ -2,8 +2,8 @@
 src/stage1_detector.py
 
 Component 2: Stage 1 Real-Time Handheld Weapon Detector (TensorRT / ONNX Accelerated).
-Runs Knowledge-Distilled YOLO26s (Mixed-Precision INT8 PTQ TensorRT: stage1_repro846_kdgtclean_p250_int8ptq;
-PyTorch eager fallback: stage1_repro846_kdgtclean_p250) with knife class filtering and NMS IoU = 0.50.
+Runs YOLO26x-Distilled YOLO26n FP16 (TensorRT: stage1_yolo26n_kd26x_fp16;
+PyTorch eager fallback: stage1_yolo26n_kd26x_fp16_best) with knife class filtering and NMS IoU = 0.50.
 Auto-compiles and loads native NVIDIA TensorRT .engine binary compiled from universal .onnx blueprint.
 Default operating point: Conf = 0.22, 384x640 input.
 Strict GPU enforcement (No CPU fallback).
@@ -26,8 +26,8 @@ if REPO_DIR not in sys.path:
 from src.engine_builder import ensure_engine, get_hardware_precision
 from src.gpu_preprocess import default_gpu_preprocess, letterbox_bgr_to_tensor, unletterbox_boxes
 
-STAGE1_DEFAULT_STEM = "stage1_repro846_kdgtclean_p250"
-STAGE1_DEFAULT_TRT_STEM = "stage1_repro846_kdgtclean_p250_int8ptq"
+STAGE1_DEFAULT_STEM = "stage1_yolo26n_kd26x_fp16_best"
+STAGE1_DEFAULT_TRT_STEM = "stage1_yolo26n_kd26x_fp16"
 STAGE1_DEFAULT_TRT_ONNX = f"{STAGE1_DEFAULT_TRT_STEM}_fp16.onnx"
 STAGE1_DEFAULT_CONF = 0.22
 STAGE1_NMS_IOU = 0.50
@@ -83,7 +83,7 @@ def calculate_rectangular_imgsz(frame_h: int, frame_w: int, base_dim: int = 640)
 class Stage1WeaponDetector:
     """
     Production Stage 1 Weapon Detector.
-    Encapsulates the Distilled YOLO26s student model compiled as a hardware-tailored
+    Encapsulates the YOLO26x-Distilled YOLO26n FP16 student model compiled as a hardware-tailored
     TensorRT engine with One-to-One Hungarian matching for end-to-end NMS-free inference.
     """
 
@@ -128,7 +128,7 @@ class Stage1WeaponDetector:
             self.weights_path = weights_path or os.path.join(weights_dir, f"{STAGE1_DEFAULT_STEM}.pt")
             if not os.path.exists(self.weights_path):
                 raise FileNotFoundError(f"[STAGE 1] PyTorch weights not found at: {self.weights_path}")
-            print(f"[STAGE 1] Loading Distilled YOLO26s (PyTorch Eager) from {os.path.basename(self.weights_path)} on {self.device}...")
+            print(f"[STAGE 1] Loading Distilled YOLO26n (PyTorch Eager) from {os.path.basename(self.weights_path)} on {self.device}...")
             self.model = YOLO(self.weights_path, task="detect")
             self.model.to(self.device)
             if hasattr(self.model, "model") and self.model.model is not None:
@@ -144,9 +144,9 @@ class Stage1WeaponDetector:
             engine_path = weights_path or os.path.join(weights_dir, f"{STAGE1_DEFAULT_TRT_STEM}.engine")
 
             metadata = {
-                "description": "Mixed-Precision INT8 PTQ Distilled YOLO26s Weapon Detector (kdgtclean_int8ptq)",
+                "description": "FP16 YOLO26x-Distilled YOLO26n Weapon Detector (stage1_yolo26n_kd26x_fp16)",
                 "author": "Ultralytics",
-                "date": "2026-11-26",
+                "date": "2026-12-01",
                 "version": "8.4.9",
                 "license": "AGPL-3.0",
                 "docs": "https://docs.ultralytics.com",

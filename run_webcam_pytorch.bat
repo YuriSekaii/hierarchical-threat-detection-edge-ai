@@ -9,8 +9,8 @@ echo   MODE: BASE PYTORCH EAGER (.pt / .pth REFERENCE MODELS)
 echo ===============================================================================
 echo.
 echo [INFO] Pipeline Stack:
-echo        - Stage 1: Distilled YOLO26s (PyTorch .pt Checkpoint, Hungarian NMS-Free)
-echo        - Stage 2a: YOLO26s-Pose + ByteTrack Actor Locking (PyTorch .pt Checkpoint)
+echo        - Stage 1: Distilled YOLO26n FP16 (stage1_yolo26n_kd26x_fp16_best.pt, Hungarian NMS-Free)
+echo        - Stage 2a: Distilled YOLO26n-Pose FP16 + ByteTrack Actor Locking (yolo26n-pose_kd26x_fp16_best.pt)
 echo        - Stage 2b: Champion 2 Staircase Cascade (PyTorch .pth Weights)
 echo        - Buffer:  In-Memory TurboJPEG Ring Buffer (~188.5 MB RAM)
 echo.
@@ -90,7 +90,7 @@ echo.
 :LAUNCH
 echo [LAUNCH] Starting PyTorch Baseline Surveillance Pipeline...
 echo.
-"%PY_BIN%" src/inference_production_pipeline.py --source 0 --aspect 4:3 --conf 0.20 --backend pytorch %*
+"%PY_BIN%" src/inference_production_pipeline.py --source 0 --aspect 4:3 --conf 0.22 --backend pytorch %*
 if %ERRORLEVEL% NEQ 0 goto :RUN_FAIL
 goto :END
 

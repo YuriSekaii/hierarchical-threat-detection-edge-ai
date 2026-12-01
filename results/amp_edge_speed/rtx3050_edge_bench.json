@@ -27,6 +27,13 @@
         "median_ms": 4.7735,
         "p95_ms": 6.359,
         "fps": 206.72
+      },
+      "cuda_graph_b1": {
+        "layers": 243,
+        "median_ms": 1.982,
+        "mean_ms": 2.32,
+        "p95_ms": 2.275,
+        "fps": 431.1
       }
     },
     "stage1_26s_int8ptq": {
@@ -52,6 +59,13 @@
         "median_ms": 6.3516,
         "p95_ms": 7.8936,
         "fps": 150.84
+      },
+      "cuda_graph_b1": {
+        "layers": 329,
+        "median_ms": 2.223,
+        "mean_ms": 2.607,
+        "p95_ms": 2.547,
+        "fps": 383.7
       }
     },
     "stage1_26s_int8qad_v2": {
@@ -77,6 +91,13 @@
         "median_ms": 5.419,
         "p95_ms": 7.376,
         "fps": 180.32
+      },
+      "cuda_graph_b1": {
+        "layers": 330,
+        "median_ms": 2.048,
+        "mean_ms": 2.403,
+        "p95_ms": 2.35,
+        "fps": 416.2
       }
     },
     "stage1_26s_pruned30_v2_fp16": {
@@ -102,6 +123,13 @@
         "median_ms": 5.4032,
         "p95_ms": 8.2271,
         "fps": 170.91
+      },
+      "cuda_graph_b1": {
+        "layers": 250,
+        "median_ms": 1.795,
+        "mean_ms": 2.103,
+        "p95_ms": 2.096,
+        "fps": 475.6
       }
     },
     "stage1_26s_pruned30_v2_int8ptq": {
@@ -127,6 +155,13 @@
         "median_ms": 4.5283,
         "p95_ms": 6.2424,
         "fps": 214.61
+      },
+      "cuda_graph_b1": {
+        "layers": 327,
+        "median_ms": 1.876,
+        "mean_ms": 2.191,
+        "p95_ms": 2.162,
+        "fps": 456.4
       }
     },
     "stage1_26s_pruned30_v2_int8qad": {
@@ -152,6 +187,13 @@
         "median_ms": 4.2058,
         "p95_ms": 4.9411,
         "fps": 240.47
+      },
+      "cuda_graph_b1": {
+        "layers": 348,
+        "median_ms": 1.817,
+        "mean_ms": 2.124,
+        "p95_ms": 2.129,
+        "fps": 470.8
       }
     },
     "stage1_26n_kd26x_fp16": {
@@ -177,6 +219,13 @@
         "median_ms": 4.1477,
         "p95_ms": 8.0598,
         "fps": 223.48
+      },
+      "cuda_graph_b1": {
+        "layers": 226,
+        "median_ms": 1.089,
+        "mean_ms": 1.319,
+        "p95_ms": 1.322,
+        "fps": 758.0
       }
     },
     "stage1_26n_pruned25_kd26x_fp16": {
@@ -202,6 +251,13 @@
         "median_ms": 4.6734,
         "p95_ms": 7.1606,
         "fps": 201.18
+      },
+      "cuda_graph_b1": {
+        "layers": 248,
+        "median_ms": 1.026,
+        "mean_ms": 1.196,
+        "p95_ms": 1.268,
+        "fps": 836.2
       }
     },
     "stage1_26n_kd26x_pruned25_fp16": {
@@ -227,6 +283,13 @@
         "median_ms": 4.4878,
         "p95_ms": 7.8384,
         "fps": 204.24
+      },
+      "cuda_graph_b1": {
+        "layers": 238,
+        "median_ms": 1.017,
+        "mean_ms": 1.181,
+        "p95_ms": 1.262,
+        "fps": 846.7
       }
     },
     "stage1_26n_kd26x_int8ptq": {
@@ -252,6 +315,13 @@
         "median_ms": 4.2756,
         "p95_ms": 5.4609,
         "fps": 228.74
+      },
+      "cuda_graph_b1": {
+        "layers": 348,
+        "median_ms": 1.378,
+        "mean_ms": 1.618,
+        "p95_ms": 1.635,
+        "fps": 618.1
       }
     },
     "stage1_26n_pruned25_kd26x_int8ptq": {
@@ -277,6 +347,13 @@
         "median_ms": 5.047,
         "p95_ms": 7.2841,
         "fps": 190.23
+      },
+      "cuda_graph_b1": {
+        "layers": 374,
+        "median_ms": 1.493,
+        "mean_ms": 1.741,
+        "p95_ms": 1.753,
+        "fps": 574.4
       }
     },
     "stage1_26n_kd26x_int8qad": {
@@ -302,6 +379,13 @@
         "median_ms": 4.5533,
         "p95_ms": 5.8339,
         "fps": 214.4
+      },
+      "cuda_graph_b1": {
+        "layers": 365,
+        "median_ms": 1.409,
+        "mean_ms": 1.664,
+        "p95_ms": 1.697,
+        "fps": 600.8
       }
     },
     "stage2a_26s_fp16": {
@@ -327,6 +411,13 @@
         "median_ms": 6.5904,
         "p95_ms": 8.5256,
         "fps": 147.98
+      },
+      "cuda_graph_b1": {
+        "layers": 262,
+        "median_ms": 2.168,
+        "mean_ms": 2.543,
+        "p95_ms": 2.483,
+        "fps": 393.3
       }
     },
     "stage2a_26s_pruned30_fp16": {
@@ -352,6 +443,13 @@
         "median_ms": 5.6874,
         "p95_ms": 7.1528,
         "fps": 175.31
+      },
+      "cuda_graph_b1": {
+        "layers": 262,
+        "median_ms": 1.81,
+        "mean_ms": 2.13,
+        "p95_ms": 2.11,
+        "fps": 469.4
       }
     },
     "stage2a_26s_int8ptq": {
@@ -377,6 +475,13 @@
         "median_ms": 6.5704,
         "p95_ms": 8.2076,
         "fps": 147.73
+      },
+      "cuda_graph_b1": {
+        "layers": 365,
+        "median_ms": 2.3,
+        "mean_ms": 2.688,
+        "p95_ms": 2.625,
+        "fps": 372.0
       }
     },
     "stage2a_26s_int8qad": {
@@ -402,6 +507,13 @@
         "median_ms": 6.5511,
         "p95_ms": 9.9492,
         "fps": 142.68
+      },
+      "cuda_graph_b1": {
+        "layers": 335,
+        "median_ms": 2.287,
+        "mean_ms": 2.666,
+        "p95_ms": 2.62,
+        "fps": 375.1
       }
     },
     "stage2a_26n_stock_fp16": {
@@ -427,6 +539,13 @@
         "median_ms": 6.3725,
         "p95_ms": 9.9007,
         "fps": 146.46
+      },
+      "cuda_graph_b1": {
+        "layers": 255,
+        "median_ms": 1.248,
+        "mean_ms": 1.46,
+        "p95_ms": 1.52,
+        "fps": 684.9
       }
     },
     "stage2a_26n_kd26s_fp16": {
@@ -452,6 +571,13 @@
         "median_ms": 5.9409,
         "p95_ms": 8.5861,
         "fps": 159.61
+      },
+      "cuda_graph_b1": {
+        "layers": 250,
+        "median_ms": 1.233,
+        "mean_ms": 1.437,
+        "p95_ms": 1.485,
+        "fps": 695.7
       }
     },
     "stage2a_26n_kd26x_fp16": {
@@ -477,6 +603,13 @@
         "median_ms": 5.4343,
         "p95_ms": 7.3708,
         "fps": 179.29
+      },
+      "cuda_graph_b1": {
+        "layers": 260,
+        "median_ms": 1.21,
+        "mean_ms": 1.41,
+        "p95_ms": 1.447,
+        "fps": 709.1
       }
     },
     "stage2a_26n_int8ptq": {
@@ -502,6 +635,13 @@
         "median_ms": 5.9997,
         "p95_ms": 7.4531,
         "fps": 162.62
+      },
+      "cuda_graph_b1": {
+        "layers": 392,
+        "median_ms": 1.663,
+        "mean_ms": 1.937,
+        "p95_ms": 1.959,
+        "fps": 516.4
       }
     },
     "stage2a_26n_int8qad": {
@@ -527,6 +667,13 @@
         "median_ms": 6.0813,
         "p95_ms": 8.8921,
         "fps": 155.28
+      },
+      "cuda_graph_b1": {
+        "layers": 366,
+        "median_ms": 1.695,
+        "mean_ms": 1.985,
+        "p95_ms": 1.994,
+        "fps": 503.8
       }
     },
     "stage2a_26n_kd26x_int8ptq": {
@@ -552,6 +699,13 @@
         "median_ms": 6.1371,
         "p95_ms": 8.8489,
         "fps": 155.91
+      },
+      "cuda_graph_b1": {
+        "layers": 378,
+        "median_ms": 1.574,
+        "mean_ms": 1.835,
+        "p95_ms": 1.852,
+        "fps": 544.8
       }
     },
     "stage2a_26n_kd26x_int8qad": {
@@ -577,6 +731,13 @@
         "median_ms": 5.7957,
         "p95_ms": 7.5114,
         "fps": 163.63
+      },
+      "cuda_graph_b1": {
+        "layers": 380,
+        "median_ms": 1.55,
+        "mean_ms": 1.807,
+        "p95_ms": 1.818,
+        "fps": 553.4
       }
     },
     "stage2a_26n_pruned25_fp16": {
@@ -602,6 +763,13 @@
         "median_ms": 5.6117,
         "p95_ms": 8.5926,
         "fps": 168.01
+      },
+      "cuda_graph_b1": {
+        "layers": 259,
+        "median_ms": 1.113,
+        "mean_ms": 1.285,
+        "p95_ms": 1.337,
+        "fps": 778.1
       }
     },
     "stage2a_26n_pruned25_kd26x_fp16": {
@@ -627,6 +795,13 @@
         "median_ms": 5.5817,
         "p95_ms": 8.9216,
         "fps": 169.82
+      },
+      "cuda_graph_b1": {
+        "layers": 277,
+        "median_ms": 1.13,
+        "mean_ms": 1.304,
+        "p95_ms": 1.392,
+        "fps": 767.1
       }
     },
     "stage2a_26n_kd26x_pruned25_fp16": {
@@ -652,6 +827,13 @@
         "median_ms": 6.8258,
         "p95_ms": 10.8062,
         "fps": 134.13
+      },
+      "cuda_graph_b1": {
+        "layers": 258,
+        "median_ms": 1.139,
+        "mean_ms": 1.324,
+        "p95_ms": 1.401,
+        "fps": 755.0
       }
     },
     "stage2a_26n_pruned25_int8ptq": {
@@ -677,6 +859,13 @@
         "median_ms": 6.9466,
         "p95_ms": 10.6824,
         "fps": 138.58
+      },
+      "cuda_graph_b1": {
+        "layers": 397,
+        "median_ms": 1.722,
+        "mean_ms": 2.005,
+        "p95_ms": 1.998,
+        "fps": 498.7
       }
     },
     "stage2a_26n_pruned25_int8qad": {
@@ -702,6 +891,13 @@
         "median_ms": 6.2207,
         "p95_ms": 7.7536,
         "fps": 156.57
+      },
+      "cuda_graph_b1": {
+        "layers": 405,
+        "median_ms": 1.67,
+        "mean_ms": 1.938,
+        "p95_ms": 1.949,
+        "fps": 516.0
       }
     },
     "stage1_26n_kd26x_pruned25_int8ptq": {
@@ -727,6 +923,13 @@
         "median_ms": 4.4413,
         "p95_ms": 5.9842,
         "fps": 219.26
+      },
+      "cuda_graph_b1": {
+        "layers": 373,
+        "median_ms": 1.47,
+        "mean_ms": 1.709,
+        "p95_ms": 1.709,
+        "fps": 585.0
       }
     },
     "stage1_26n_pruned25_kd26x_int8qad": {
@@ -752,6 +955,13 @@
         "median_ms": 4.6714,
         "p95_ms": 6.3068,
         "fps": 211.3
+      },
+      "cuda_graph_b1": {
+        "layers": 381,
+        "median_ms": 1.471,
+        "mean_ms": 1.702,
+        "p95_ms": 1.732,
+        "fps": 587.5
       }
     },
     "stage1_26n_kd26x_pruned25_int8qad": {
@@ -777,6 +987,13 @@
         "median_ms": 4.7598,
         "p95_ms": 6.7499,
         "fps": 199.93
+      },
+      "cuda_graph_b1": {
+        "layers": 364,
+        "median_ms": 1.476,
+        "mean_ms": 1.735,
+        "p95_ms": 1.744,
+        "fps": 576.4
       }
     }
   }
