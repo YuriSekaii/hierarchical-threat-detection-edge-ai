@@ -746,3 +746,80 @@ Promoted the two FP16 `YOLO26x`-distilled `YOLO26n` models as the new pipeline d
   - **`Overall`:** `Acc 81.27% | P 67.22% | R 84.58% | F1 74.91% | Spec 79.63%` (`TP=203, FP=99, FN=37, TN=387`)
 - `.\.venv\Scripts\python.exe src\inference_production_pipeline.py --dry-run --backend tensorrt` -> `VERIFIED FUNCTIONAL` (`120` frames)
 - `.\.venv\Scripts\python.exe src\inference_production_pipeline.py --dry-run --backend pytorch` -> `VERIFIED FUNCTIONAL` (`120` frames)
+
+
+---
+
+## Jetson AGX Orin (64GB, MODE_50W, JetPack 5.1.2 / TensorRT 8.5.2) Benchmark (All 34 Models: Stage 1 + Stage 2a + Stage 2b)
+
+### 1. Question
+How do all 34 models (15 Stage 1 + 16 Stage 2a + 3 Stage 2b Champion 2 cascade) perform on the **Jetson AGX Orin Developer Kit** (`64 GB`, `16 SMs`, `sm_87`, `MODE_50W`, L4T `R35.4.1`, TensorRT `8.5.2.2`, CUDA `11.4`), both under normal `trtexec` execution and with `--useCudaGraph`?
+
+### 2. What Was Run
+- **Environment & setup (user-space, no `sudo`):** Unpacked JetPack 5.1.2 TensorRT `8.5.2.2` + CUDA `11.4` runtime packages (`cuda-cudart-11-4`, `cuda-nvrtc-11-4`, `libcublas-11-4`, `libcudnn8`, `libnvinfer8`, `libnvinfer-bin`, `libnvinfer-plugin8`, `libnvonnxparsers8`, `libnvparsers8`, `python3-libnvinfer`, `libcudla-11-4`) into `~/jetson_bench/trt_root` on `michaelvio@100.122.83.34` (`MODE_50W`, default clocks, no `jetson_clocks`).
+- **ONNX compatibility:** Transferred the 34 Opset-17 `*_fp32.onnx` / base `.onnx` blueprints (`384x640` for Stage 1/2a; `[1,17,50,56,56]` for PoseConv3D; `[1,2,50,17,1]` for ST-GCN). For `stage2b_stgcn`, TensorRT 8.5.2 rejected the dynamic `/net/If` (`return_features`) branch in `weights/stgcn.onnx`; simplified a static `M=1` copy (`stgcn_trt8.onnx`) with `onnxsim` (`0` `If` nodes, `0.000e+00` max abs diff vs `weights/stgcn.onnx` in `onnxruntime`), leaving `weights/stgcn.onnx` untouched.
+- **Benchmark command:** [`scripts/bench_jetson_trt.py`](../scripts/bench_jetson_trt.py) using `trtexec --fp16 [--int8 for Q/DQ] --memPoolSize=workspace:2048 --avgTiming=2 --timingCacheFile=~/jetson_bench/trt_timing.cache` for builds, then `--warmUp=500 --iterations=300 --duration=0 --noDataTransfers --streams=1 --percentile=95` (both normal and `--useCudaGraph`).
+
+### 3. Results — Stage 1 (15 Models, `B=1`, `384x640`)
+
+| Model | Layers (INT8 / Refmt) | Size (MB) | Normal GPU (ms / FPS / Enq ms) | **CUDA Graph GPU (ms / FPS / vs `26s`)** | RTX 3050 Graph (ms) | Quality (`GT F1 @0.20` / `R`) |
+|---|---:|---:|---|---|---:|---|
+| `stage1_26s_fp16` | 207 (0 / 60) | 20.60 | 4.380 / 228.3 / 1.82 | 3.132 / 319.2 / 1.00× | 2.320 | 69.24% F1 / 89.58% R |
+| `stage1_26s_int8ptq` | 271 (66 / 99) | 12.96 | 5.234 / 191.1 / 2.66 | 3.645 / 274.4 / 0.86× | 2.607 | 71.22% F1 / 91.25% R |
+| `stage1_26s_int8qad_v2` | 270 (66 / 98) | 12.96 | 5.227 / 191.3 / 2.58 | 3.649 / 274.0 / 0.86× | 2.403 | 70.18% F1 / 91.67% R |
+| `stage1_26s_pruned30_v2_fp16` | 213 (0 / 67) | 16.05 | 4.180 / 239.2 / 1.89 | 2.953 / 338.6 / 1.06× | 2.103 | **78.91%** F1 / 84.17% R |
+| `stage1_26s_pruned30_v2_int8ptq` | 273 (65 / 100) | 10.34 | 5.008 / 199.7 / 2.61 | 3.462 / 288.8 / 0.90× | 2.191 | 72.89% F1 / 66.67% R |
+| `stage1_26s_pruned30_v2_int8qad` | 277 (65 / 104) | 10.34 | 5.004 / 199.8 / 2.64 | 3.461 / 289.0 / 0.91× | 2.124 | 75.94% F1 / 79.58% R |
+| **`stage1_26n_kd26x_fp16` (Baseline)** | 231 (0 / 85) | 6.75 | **3.514 / 284.6 / 1.94** | **2.210 / 452.5 / 1.42×** | 1.319 | 74.59% F1 (`74.91% @0.22`) / 85.00% R |
+| `stage1_26n_pruned25_kd26x_fp16` | 241 (0 / 95) | 6.03 | **3.374 / 296.4 / 1.91** | **2.093 / 477.7 / 1.50×** | 1.196 | 69.03% F1 / 72.92% R |
+| `stage1_26n_kd26x_pruned25_fp16` | 239 (0 / 93) | 5.86 | 3.405 / 293.6 / 1.93 | 2.107 / 474.7 / 1.49× | 1.181 | 70.40% F1 / 73.33% R |
+| `stage1_26n_kd26x_int8ptq` | 290 (70 / 119) | 4.86 | 4.216 / 237.2 / 2.64 | 2.644 / 378.2 / 1.18× | 1.618 | 74.41% F1 / 72.08% R |
+| `stage1_26n_pruned25_kd26x_int8ptq` | 304 (78 / 131) | 4.78 | 4.490 / 222.7 / 3.01 | 2.766 / 361.6 / 1.13× | 1.741 | 70.14% F1 / 64.58% R |
+| `stage1_26n_kd26x_pruned25_int8ptq` | 304 (78 / 129) | 4.73 | 4.471 / 223.7 / 3.12 | 2.771 / 360.9 / 1.13× | 1.709 | 67.12% F1 / 61.67% R |
+| `stage1_26n_kd26x_int8qad` | 285 (69 / 114) | 4.83 | 4.335 / 230.7 / 2.87 | 2.675 / 373.9 / 1.17× | 1.664 | 73.08% F1 / 79.17% R |
+| `stage1_26n_pruned25_kd26x_int8qad` | 301 (78 / 128) | 4.78 | 4.392 / 227.7 / 3.10 | 2.713 / 368.6 / 1.15× | 1.702 | 68.51% F1 / 67.08% R |
+| `stage1_26n_kd26x_pruned25_int8qad` | 305 (78 / 130) | 4.72 | 4.484 / 223.0 / 3.14 | 2.746 / 364.1 / 1.14× | 1.735 | 68.97% F1 / 70.83% R |
+
+### 4. Results — Stage 2a (16 Models, `B=1`, `384x640`)
+
+| Model | Layers (INT8 / Refmt) | Size (MB) | Normal GPU (ms / FPS / Enq ms) | **CUDA Graph GPU (ms / FPS / vs `26s`)** | RTX 3050 Graph (ms) | Quality (`Val-72` / `All-145` F1) |
+|---|---:|---:|---|---|---:|---|
+| `stage2a_26s_fp16` | 241 (0 / 70) | 22.65 | 5.026 / 199.0 / 2.10 | 3.488 / 286.7 / 1.00× | 2.543 | 77.42% / 72.51% |
+| `stage2a_26s_pruned30_fp16` | 246 (0 / 78) | 17.37 | 4.589 / 217.9 / 2.01 | 3.102 / 322.4 / 1.12× | 2.130 | 74.58% / 72.19% |
+| `stage2a_26s_int8ptq` | 298 (66 / 104) | 14.95 | 5.942 / 168.3 / 2.87 | 3.982 / 251.1 / 0.88× | 2.688 | 37.21% / 21.49% |
+| `stage2a_26s_int8qad` | 298 (65 / 104) | 14.95 | 5.870 / 170.3 / 2.87 | 3.966 / 252.1 / 0.88× | 2.666 | 81.36% / 74.56% |
+| `stage2a_26n_stock_fp16` | 261 (0 / 93) | 8.09 | 3.929 / 254.5 / 2.14 | 2.371 / 421.7 / 1.47× | 1.460 | 78.69% / 72.19% |
+| `stage2a_26n_kd26s_fp16` | 252 (0 / 84) | 8.06 | 3.864 / 258.8 / 2.03 | 2.388 / 418.7 / 1.46× | 1.437 | 76.19% / 70.93% |
+| **`stage2a_26n_kd26x_fp16` (Baseline)** | 252 (0 / 84) | 8.05 | **3.958 / 252.6 / 2.06** | **2.400 / 416.7 / 1.45×** | 1.410 | **83.33%** / 74.12% |
+| `stage2a_26n_int8ptq` | 318 (71 / 121) | 6.08 | 4.968 / 201.3 / 3.19 | 3.014 / 331.8 / 1.16× | 1.937 | 75.00% / 69.94% |
+| `stage2a_26n_int8qad` | 315 (70 / 118) | 6.10 | 5.011 / 199.6 / 3.27 | 3.028 / 330.2 / 1.15× | 1.985 | 76.19% / **75.71%** |
+| `stage2a_26n_kd26x_int8ptq` | 320 (71 / 123) | 6.09 | 5.016 / 199.4 / 3.27 | 2.993 / 334.1 / 1.17× | 1.835 | 70.18% / 68.67% |
+| `stage2a_26n_kd26x_int8qad` | 316 (71 / 119) | 6.10 | 4.991 / 200.4 / 3.15 | 2.978 / 335.9 / 1.17× | 1.807 | 81.36% / 73.37% |
+| `stage2a_26n_pruned25_fp16` | 253 (0 / 85) | 6.26 | 3.751 / 266.6 / 2.14 | 2.243 / 445.9 / 1.56× | 1.285 | 72.73% / 66.25% |
+| `stage2a_26n_pruned25_kd26x_fp16` | 240 (0 / 72) | 6.26 | 3.750 / 266.7 / 2.06 | 2.250 / 444.5 / 1.55× | 1.304 | 70.37% / 61.94% |
+| `stage2a_26n_kd26x_pruned25_fp16` | 239 (0 / 71) | 6.19 | **3.750 / 266.7 / 2.08** | **2.230 / 448.4 / 1.56×** | 1.324 | 75.47% / 67.09% |
+| `stage2a_26n_pruned25_int8ptq` | 348 (87 / 151) | 5.44 | 5.188 / 192.7 / 3.28 | 3.053 / 327.5 / 1.14× | 2.005 | 70.59% / 66.24% |
+| `stage2a_26n_pruned25_int8qad` | 345 (88 / 148) | 5.45 | 5.120 / 195.3 / 3.37 | 2.993 / 334.1 / 1.17× | 1.938 | 74.58% / 68.29% |
+
+### 5. Results — Stage 2b Champion 2 Cascade (3 Models, `B=1`, FP16)
+
+| Model | Input Shape | Layers (Refmt) | Size (MB) | Normal GPU (ms / FPS / Enq ms) | **CUDA Graph GPU (ms / FPS / Enq ms)** | `data/Validate` F1 |
+|---|---|---:|---:|---|---|---|
+| `stage2b_pc3d_tier3` | `[1, 17, 50, 56, 56]` | 27 (2) | 1.43 | 0.808 / 1237.3 / 0.25 | **0.698 / 1433.1 / 0.02** | 1.0000 (cascade) |
+| `stage2b_pc3d_dt3` | `[1, 17, 50, 56, 56]` | 27 (2) | 1.44 | 0.802 / 1247.5 / 0.26 | **0.691 / 1447.2 / 0.02** | 1.0000 (cascade) |
+| `stage2b_stgcn` | `[1, 2, 50, 17, 1]` | 41 (2) | 6.17 | 1.396 / 716.4 / 0.71 | **0.844 / 1185.0 / 0.02** | 1.0000 (cascade) |
+| **Stage 2b Tier 1 only** (`pc3d_tier3`) | — | — | — | **0.808 ms** | **0.698 ms** | — |
+| **Stage 2b Tier 1+2+3 worst-case sum** | — | — | — | **3.006 ms** | **2.233 ms** | **1.0000** |
+
+### 6. Findings on Jetson AGX Orin (`MODE_50W`, `sm_87`)
+1. **CUDA Graph removes ~1.8–3.3 ms ARM CPU enqueue overhead on Jetson too:** Even on Linux without Windows WDDM, normal `trtexec` enqueue takes `1.82–2.14 ms` (FP16) and `2.58–3.37 ms` (INT8) on `MODE_50W` ARM cores, vs `0.07–0.10 ms` under `--useCudaGraph`. With CUDA Graph, the promoted **`YOLO26n` FP16** baselines run at **`2.210 ms` (`452.5 FPS`, `1.42×` vs `26s`)** for Stage 1 and **`2.400 ms` (`416.7 FPS`, `1.45×` vs `26s`)** for Stage 2a (`1.47×` for `26n_stock`).
+2. **INT8 Q/DQ remains slower than FP16 at `B=1` on AGX Orin:** Q/DQ INT8 adds `39–62` extra layers and `39–77` Reformat ops, increasing both enqueue (`~2.6–3.4 ms`) and CUDA Graph GPU time (`2.64–2.77 ms` vs `2.09–2.21 ms` FP16 on `26n` Stage 1; `2.98–3.05 ms` vs `2.23–2.40 ms` FP16 on `26n` Stage 2a).
+3. **Combined 3-stage pure-GPU budget on AGX Orin `MODE_50W` (with `stage1_26n_kd26x_fp16` + `stage2a_26n_kd26x_fp16` + Stage 2b):**
+   - **Normal `execute`:** `3.514 + 3.958 + 0.808 = 8.28 ms` (`120.8 FPS` Tier 1) to `10.48 ms` (`95.4 FPS` worst-case all 3 Stage 2b tiers).
+   - **CUDA Graph:** `2.210 + 2.400 + 0.698 = 5.31 ms` (`188.4 FPS` Tier 1) to `6.84 ms` (`146.1 FPS` worst-case all 3 Stage 2b tiers).
+4. **What was not checked:** `MAXN` / `MODE_15W` / `jetson_clocks` power modes, full Python/OpenCV/Ultralytics E2E pipeline (no PyTorch/OpenCV/pip installed on this Jetson), and TensorRT 8.5.2 numerical accuracy re-evaluation on the Jetson engines.
+
+### 7. Files
+- [`scripts/bench_jetson_trt.py`](../scripts/bench_jetson_trt.py)
+- [`results/amp_edge_speed/jetson_agx_orin_bench.json`](../results/amp_edge_speed/jetson_agx_orin_bench.json)
+- [`reports/MODIFICATION_REPORT_AMP_EDGE_SPEED.md`](../reports/MODIFICATION_REPORT_AMP_EDGE_SPEED.md)
