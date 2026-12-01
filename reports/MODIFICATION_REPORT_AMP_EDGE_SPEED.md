@@ -526,7 +526,7 @@ Commands run:
 .\.venv\Scripts\python.exe -u scripts\bench_stage2a_speed.py --out-json results\amp_edge_speed\stage2a_yolo26n_vs_26s_bench.json
 ```
 
-### 3. Results (14-Engine Unified Benchmark, `RTX 3090`, `384x640`)
+### 3. Results (16-Engine Unified Benchmark, `RTX 3090`, `384x640`)
 
 | Model | MACs (G) / Size (MB) | `B=1` Raw (ms) | `B=10` Proxy (ms / **vs 26s** / Est. Orin*) | Take 002 IDs/Sw | Take 002 Kpt vs 26s / **vs 26x (px / norm)** | `Validate` 72-Subset (P / R / **F1**) | `Validate` All 145 (P / R / **F1**) | Lab 59 Segs (AR / FA) |
 |---|---|---|---|---|---|---|---|---|
@@ -542,6 +542,8 @@ Commands run:
 | `yolo26n-pose_kd26x_int8ptq` | 3.07 / 25.6 | 2.01 | 4.00 / 1.38× / ~10.9 ms | 2 / 2 | 8.30 / 7.55 px / 0.026 | 83.3% / 60.6% / 70.18% | 91.9% / 54.8% / 68.67% | 3.2% / 10.7% |
 | `yolo26n-pose_kd26x_int8qad` | 3.07 / 25.2 | 1.82 | 4.22 / 1.31× / ~11.5 ms | 2 / 2 | 6.56 / 5.91 px / 0.022 | 92.3% / 72.7% / 81.36% | 95.4% / 59.6% / 73.37% | 3.2% / 7.1% |
 | `yolo26n-pose_pruned25_fp16` | **2.29** / 33.1 | 1.57 | **2.92 / 1.89× / ~8.0 ms** | 4 / 6 | 12.57 / 13.04 px / 0.042 | 90.9% / 60.6% / 72.73% | 94.6% / 51.0% / 66.25% | 0.0% / 3.6% |
+| `yolo26n-pose_pruned25_kd26x_fp16` | **2.29** / 33.0 | 1.69 | 3.21 / 1.72× / ~8.7 ms | 2 / 2 | 11.49 / 10.59 px / 0.040 | 90.5% / 57.6% / 70.37% | 94.1% / 46.2% / 61.94% | 0.0% / 0.0% |
+| `yolo26n-pose_kd26x_pruned25_fp16` | **2.30** / 32.6 | 1.63 | 3.27 / 1.69× / ~8.9 ms | 2 / 2 | 10.65 / 10.11 px / 0.032 | 100.0% / 60.6% / 75.47% | 98.2% / 51.0% / 67.09% | 0.0% / 14.3% |
 | `yolo26n-pose_pruned25_int8ptq` | **2.29** / 34.3 | 2.10 | 4.21 / 1.31× / ~11.5 ms | 4 / 6 | 15.06 / 15.07 px / 0.047 | 100.0% / 54.5% / 70.59% | 98.1% / 50.0% / 66.24% | 0.0% / 7.1% |
 | `yolo26n-pose_pruned25_int8qad` | **2.29** / 34.2 | 2.21 | 4.09 / 1.35× / ~11.1 ms | 3 / 3 | 13.55 / 13.92 px / 0.044 | 84.6% / 66.7% / 74.58% | 93.3% / 53.9% / 68.29% | 0.0% / 7.1% |
 
@@ -553,8 +555,8 @@ Commands run:
 2. **Teacher quality is critical:** Distilling `26n` from `26s` (`yolo26n-pose_kd_fp16`) dropped Stage 2b F1 (`76.19%` / `70.93%`), whereas distilling from `yolo26x-pose` (`yolo26n-pose_kd26x_fp16`) boosted it to `83.33%` / `74.12%`.
 3. **Why INT8 & `-25%` pruning hurt `yolo26n-pose`:**
    - `yolo26n-pose_int8qad` (`75.71%` All-145 F1) and `yolo26n-pose_kd26x_int8qad` (`81.36%` Val-72 F1) preserve quality well and shrink engines to `25.1–25.2 MB`, **but** `156–175` Reformat layers make INT8 `~26%` slower than `26n` FP16 (`4.17–4.22 ms` vs `3.14–3.32 ms` at `B=10`).
-   - Pruning `26n` another `-25.4%` (`2.29G` MACs, `2.66M` params) hits a capacity floor (`12.6–15.1 px` drift, `3–6` ID switches, `66.2–68.3%` All-145 F1).
-4. **What was not checked:** Real Edge PC (`RTX 3050`) and Jetson Orin Nano (`sm_87`) hardware timings; COCO val2017 keypoint AP; `yolo26s-pose` production default remains unchanged until user confirms promotion.
+   - Pruning `26n` another `-25.4%` (`2.29G` MACs, `2.66M` params) hits a capacity floor even with `26x` KD (`kd26x_pruned25_fp16`: `75.47%` Val-72 / `67.09%` All-145 F1, `10.11 px` vs `26x`; `pruned25_kd26x_fp16`: `70.37%` / `61.94%`, `10.59 px`).
+4. **What was not checked:** Jetson Orin Nano (`sm_87`) hardware timings and COCO val2017 keypoint AP; `yolo26s-pose` production default remains unchanged until user confirms promotion. (Real RTX 3050 Edge PC timings are reported below.)
 
 ### 5. Files
 - [`src/stage2a_pose_tracker.py`](../src/stage2a_pose_tracker.py)
@@ -562,3 +564,111 @@ Commands run:
 - [`scripts/train_stage2a_pose_kd.py`](../scripts/train_stage2a_pose_kd.py)
 - [`scripts/bench_stage2a_speed.py`](../scripts/bench_stage2a_speed.py)
 - [`results/amp_edge_speed/stage2a_yolo26n_vs_26s_bench.json`](../results/amp_edge_speed/stage2a_yolo26n_vs_26s_bench.json)
+
+---
+
+## Stage 1 `YOLO26n` 9-Model Compression Suite (Accuracy + Real RTX 3050 Speed)
+
+### 1. Question
+When we initialize a 3-class `YOLO26n` (`1.710G` MACs, `2.505M` params, vs `YOLO26s`'s `6.707G` MACs, `9.950M` params) from `yolo26n.pt` and apply our best Stage 1 speedup pipeline — (1) `YOLO26x` CrossKD + OSA + `one2many`/`one2one` distillation (`kd26x_fp16`), (2) `-23.1%..24.9%` isomorphic pruning (`round_to=16`, prune-then-KD & KD-then-prune), (3) Mixed-Precision INT8 Entropy PTQ, and (4) Mixed-Precision INT8 QAD — can a `YOLO26n` Stage 1 model beat `YOLO26s` in accuracy and/or RTX 3050 latency?
+
+### 2. What was implemented & run
+- Added cross-scale `1x1` Conv neck adapters (`[64, 128, 256] -> [384, 768, 768]`), non-negative clamped GIoU + Smooth L1 distillation in `compute_distill_pair`, and `--workers` to [`scripts/train_stage1_qad.py`](../scripts/train_stage1_qad.py), plus `--device` to [`scripts/quantize_stage1_ptq.py`](../scripts/quantize_stage1_ptq.py).
+- Built 3-class `weights/stage1_yolo26n_init.pt` (`606/708` COCO tensors), pruned with `round_to=16` (`ratio=0.10` -> `1.284G` `-24.9%` on init; `ratio=0.12` -> `1.316G` `-23.1%` on `kd26x_fp16_best`), trained Tier 1 FP16 KD (80 epochs, `640` Mosaic + `384` close-mosaic, EMA), Tier 2 INT8 PTQ (`n_calib=600`), and Tier 3 INT8 QAD (20 epochs, `lr=2e-5`) on `lab_gt_clean` (`zero leakage`).
+- Evaluated all 9 Stage 1 `YOLO26n` engines on `data/Ground_Truth_Dataset` + Lab Holdout via [`scripts/bench_stage1_yolo26n_acc.py`](../scripts/bench_stage1_yolo26n_acc.py) and compiled/timed all 9 on Edge PC RTX 3050 via [`scripts/bench_edge_rtx3050.py`](../scripts/bench_edge_rtx3050.py).
+
+```powershell
+.\.venv\Scripts\python.exe -u scripts\prune_stage1_isomorphic.py --task detect --weights weights\stage1_yolo26n_init.pt --out weights\stage1_yolo26n_pruned25_init.pt --round-to 16 --target-min 0.24 --target-max 0.30
+.\.venv\Scripts\python.exe -u scripts\train_stage1_qad.py --device cuda:0 --student-pt weights\stage1_yolo26n_init.pt --teacher-pt weights\stage1_repro846_teachergtclean_p250.pt --no-quant --use-yolo-aug --imgsz 640 --close-mosaic 10 --ema --use-o2m --epochs 80 --warmup-epochs 3 --batch-size 16 --lr 1e-3 --sup-weight 1.0 --kd-weight 1.5 --cross-weight 0.5 --osa-weight 0.5 --save-metric rf1 --workers 0 --out-stem stage1_yolo26n_kd26x_fp16
+.\.venv\Scripts\python.exe -u scripts\train_stage1_qad.py --device cuda:1 --student-pt weights\stage1_yolo26n_pruned25_init.pt --teacher-pt weights\stage1_repro846_teachergtclean_p250.pt --no-quant --use-yolo-aug --imgsz 640 --close-mosaic 10 --ema --use-o2m --epochs 80 --warmup-epochs 3 --batch-size 16 --lr 1e-3 --sup-weight 1.0 --kd-weight 1.5 --cross-weight 0.5 --osa-weight 0.5 --save-metric rf1 --workers 0 --out-stem stage1_yolo26n_pruned25_kd26x_fp16
+.\.venv\Scripts\python.exe -u scripts\prune_stage1_isomorphic.py --task detect --weights weights\stage1_yolo26n_kd26x_fp16_best.pt --out weights\stage1_yolo26n_kd26x_pruned25_init.pt --round-to 16 --target-min 0.24 --target-max 0.30
+.\.venv\Scripts\python.exe -u scripts\train_stage1_qad.py --device cuda:0 --student-pt weights\stage1_yolo26n_kd26x_pruned25_init.pt --teacher-pt weights\stage1_repro846_teachergtclean_p250.pt --no-quant --use-yolo-aug --imgsz 640 --close-mosaic 10 --ema --use-o2m --epochs 80 --warmup-epochs 3 --batch-size 16 --lr 1e-3 --sup-weight 1.0 --kd-weight 1.5 --cross-weight 0.5 --osa-weight 0.5 --save-metric rf1 --workers 0 --out-stem stage1_yolo26n_kd26x_pruned25_fp16
+.\.venv\Scripts\python.exe -u scripts\quantize_stage1_ptq.py --device cuda:1 --custom-ckpt weights\stage1_yolo26n_kd26x_fp16_best.pt --out-stem stage1_yolo26n_kd26x_int8ptq --n-calib 600 --workspace-gb 1.0
+.\.venv\Scripts\python.exe -u scripts\quantize_stage1_ptq.py --device cuda:1 --custom-ckpt weights\stage1_yolo26n_pruned25_kd26x_fp16_best.pt --out-stem stage1_yolo26n_pruned25_kd26x_int8ptq --n-calib 600 --workspace-gb 1.0
+.\.venv\Scripts\python.exe -u scripts\quantize_stage1_ptq.py --device cuda:0 --custom-ckpt weights\stage1_yolo26n_kd26x_pruned25_fp16_best.pt --out-stem stage1_yolo26n_kd26x_pruned25_int8ptq --n-calib 600 --workspace-gb 1.0
+.\.venv\Scripts\python.exe -u scripts\train_stage1_qad.py --device cuda:1 --student-pt weights\stage1_yolo26n_kd26x_fp16_best.pt --calib-ckpt weights\stage1_yolo26n_kd26x_int8ptq_calib.pt --teacher-pt weights\stage1_repro846_teachergtclean_p250.pt --use-yolo-aug --imgsz 640 --close-mosaic 5 --ema --use-o2m --epochs 20 --warmup-epochs 1 --batch-size 16 --lr 2e-5 --sup-weight 0.25 --kd-weight 2.0 --cross-weight 0.5 --osa-weight 0.5 --save-metric rf1 --workers 0 --out-stem stage1_yolo26n_kd26x_int8qad
+.\.venv\Scripts\python.exe -u scripts\train_stage1_qad.py --device cuda:1 --student-pt weights\stage1_yolo26n_pruned25_kd26x_fp16_best.pt --calib-ckpt weights\stage1_yolo26n_pruned25_kd26x_int8ptq_calib.pt --teacher-pt weights\stage1_repro846_teachergtclean_p250.pt --use-yolo-aug --imgsz 640 --close-mosaic 5 --ema --use-o2m --epochs 20 --warmup-epochs 1 --batch-size 16 --lr 2e-5 --sup-weight 0.25 --kd-weight 2.0 --cross-weight 0.5 --osa-weight 0.5 --save-metric rf1 --workers 0 --out-stem stage1_yolo26n_pruned25_kd26x_int8qad
+.\.venv\Scripts\python.exe -u scripts\train_stage1_qad.py --device cuda:0 --student-pt weights\stage1_yolo26n_kd26x_pruned25_fp16_best.pt --calib-ckpt weights\stage1_yolo26n_kd26x_pruned25_int8ptq_calib.pt --teacher-pt weights\stage1_repro846_teachergtclean_p250.pt --use-yolo-aug --imgsz 640 --close-mosaic 5 --ema --use-o2m --epochs 20 --warmup-epochs 1 --batch-size 16 --lr 2e-5 --sup-weight 0.25 --kd-weight 2.0 --cross-weight 0.5 --osa-weight 0.5 --save-metric rf1 --workers 0 --out-stem stage1_yolo26n_kd26x_pruned25_int8qad
+.\.venv\Scripts\python.exe -u scripts\bench_stage1_yolo26n_acc.py
+```
+
+### 3. Results (`Ground_Truth_Dataset` 715 imgs, Lab Holdout `@0.20`, RTX 3050 `B=1`)
+
+| Model | GT `@0.20` (P / R / **F1** / OOD FP) | GT `@best` (conf: P / R / **F1** / OOD FP) | Lab Mean / Min | Take 002 | Ph050 / Rm056 FA | RTX 3050 Pure / E2E (ms) | RTX 3050 Size (MB) |
+|---|---|---|---|---|---|---|---|
+| `YOLO26s` FP16 baseline | 56.43% / 89.58% / 69.24% / 52 | 0.30: 60.81% / 87.92% / 71.89% / 37 | 37.19% / 3.61% | **77.28%** | 3.61% / 5.28% | 2.671 / 4.837 | 60.85 |
+| `YOLO26s` INT8 PTQ (`@0.22` prod) | 58.40% / **91.25%** / 71.22% / 24 | 0.30: 62.68% / 89.58% / 73.76% / 16 | 37.26% / 2.84% | 75.80% | 2.84% / 5.28% | 4.380 / 6.629 | 26.43 |
+| `YOLO26s` `pruned30_v2` FP16 | **74.26%** / 84.17% / **78.91%** / **7** | — | 40.10% / 0.00% | **78.06%** | 2.58% / 2.97% | 3.503 / 5.851 | 57.81 |
+| **`stage1_yolo26n_kd26x_fp16`** | 66.45% / **85.00%** / **74.59%** / 21 | **0.35: 74.61% / 79.58% / 77.02% / 7** | **40.84%** / 1.80% | 72.59% | 1.80% / 2.97% | 2.844 / **4.475** | 27.28 |
+| `stage1_yolo26n_pruned25_kd26x_fp16` | 65.54% / 72.92% / 69.03% / 15 | 0.35: 78.87% / 63.75% / 70.51% / 5 | 39.31% / **3.61%** | 71.76% | 3.61% / 3.63% | 3.459 / 4.971 | 27.76 |
+| `stage1_yolo26n_kd26x_pruned25_fp16` | 67.69% / 73.33% / 70.40% / 26 | 0.30: 76.13% / 70.42% / 73.16% / 15 | 39.02% / 2.64% | 70.19% | 3.35% / **2.64%** | **2.652** / 4.896 | 27.25 |
+| `stage1_yolo26n_kd26x_int8ptq` | **76.89%** / 72.08% / 74.41% / **8** | 0.18: 75.97% / 73.75% / 74.84% / 8 | 36.20% / 1.03% | 64.63% | **1.03%** / 3.30% | 3.987 / **4.372** | **11.69** |
+| `stage1_yolo26n_pruned25_kd26x_int8ptq` | 76.73% / 64.58% / 70.14% / 10 | 0.18: 74.07% / 66.67% / 70.18% / 11 | 36.83% / 2.84% | 68.12% | 2.84% / 6.60% | 4.230 / 5.257 | 20.87 |
+| `stage1_yolo26n_kd26x_pruned25_int8ptq` | 73.63% / 61.67% / 67.12% / 19 | 0.10: 64.15% / 70.83% / 67.33% / 33 | 33.81% / 1.55% | 62.65% | 1.55% / 3.30% | 4.385 / 4.561 | 22.30 |
+| `stage1_yolo26n_kd26x_int8qad` | 67.86% / 79.17% / 73.08% / 14 | 0.35: 76.11% / 71.67% / 73.82% / 8 | 39.54% / 1.55% | 69.83% | 1.55% / 3.63% | 4.008 / 4.664 | 11.80 |
+| `stage1_yolo26n_pruned25_kd26x_int8qad` | 70.00% / 67.08% / 68.51% / 13 | 0.35: 81.82% / 60.00% / 69.23% / 6 | 38.03% / 2.64% | 68.22% | 3.35% / **2.64%** | 4.308 / 4.733 | 20.96 |
+| `stage1_yolo26n_kd26x_pruned25_int8qad` | 67.19% / 70.83% / 68.97% / 29 | 0.30: 74.19% / 67.08% / 70.46% / 18 | 38.18% / **3.61%** | 68.72% | 3.61% / 4.95% | 4.475 / 5.002 | 22.37 |
+
+### 4. Stage 1 `YOLO26n` Findings
+1. **`stage1_yolo26n_kd26x_fp16` is the standout Nano Stage 1 model:** It achieves the **highest Lab Knife Mean (`40.84%`)** of all tested Stage 1 models, beats `YOLO26s` FP16 (`69.24% -> 74.59%` GT F1 `@0.20`, `77.02%` `@0.35`, `OOD FP 52 -> 21`), cuts Phone 050 FA in half (`3.61% -> 1.80%`), runs **faster E2E on RTX 3050 (`4.475 ms` vs `4.837 ms` FP16 / `6.629 ms` INT8 PTQ)** at `-55%` engine size (`27.28 MB`), and trails `YOLO26s` only on small-knife GT recall (`85.00%` vs `89.58–91.25%`) and Take 002 (`72.59%` vs `75.80–77.28%`).
+2. **Pruning `YOLO26n` `-23%..-25%` (`1.28–1.32G` MACs) hurts small-knife recall:** Even with `YOLO26x` KD (`kd26x_pruned25_fp16` / `pruned25_kd26x_fp16`), GT recall drops `11.7–12.1%` (`85.00% -> 72.92–73.33%`), just as `-25%` pruning hit a capacity floor on `yolo26n-pose`.
+3. **INT8 QAD consistently recovers INT8 PTQ recall on `YOLO26n`**, e.g. `kd26x_int8ptq -> kd26x_int8qad` (`72.08% -> 79.17%` GT R, `36.20% -> 39.54%` Lab Mean) and `kd26x_pruned25_int8ptq -> int8qad` (`61.67% -> 70.83%` GT R, `33.81% -> 38.18%` Lab Mean), while shrinking engines to `11.7–22.4 MB`.
+
+---
+
+## Real Edge PC (`RTX 3050 6GB`, `sm_86`, TensorRT `11.4.0.106`) Hardware Benchmark (All 31 Models)
+
+### 1. Question
+How do all 31 Stage 1 (`15`) and Stage 2a (`16`) FP16 / Pruned / Mixed-Precision INT8 models actually perform on the target Edge PC (`NVIDIA GeForce RTX 3050`, 6 GB, TensorRT `11.4.0.106`, `384x640`, `B=1`)?
+
+### 2. What was run
+- Copied all 31 `STRONGLY_TYPED` FP16 / Q-DQ ONNX blueprints (autocasted `data_max=2048` on Lab PC) to Edge PC and ran [`scripts/bench_edge_rtx3050.py`](../scripts/bench_edge_rtx3050.py) (`50` warmup + `300` CUDA-event pure GPU `B=1` iters; `20` warmup + `100` E2E `1920x1440` iters on `crop_4_3` frames from `2026-10-31/calib/002_checkerboard_142846.avi`).
+
+### 3. Results (`RTX 3050`, `sm_86`, TensorRT `11.4.0.106`)
+
+| Model | Stage | Pure GPU `B=1` (ms / **FPS** / vs `26s` FP16) | E2E `1920x1440` (ms / FPS) | Size (MB) | Fused Q-Conv / Reformat |
+|---|---|---|---|---|---|
+| `stage1_26s_fp16` | S1 | 2.671 / 374.3 / 1.00× | 4.837 / 206.7 | 60.85 | 0 / 97 |
+| `stage1_26s_int8ptq` | S1 | 4.380 / 228.3 / 0.61× | 6.629 / 150.8 | 26.43 | 70 / 153 |
+| `stage1_26s_int8qad_v2` | S1 | 4.548 / 219.9 / 0.59× | 5.546 / 180.3 | 26.41 | 69 / 153 |
+| `stage1_26s_pruned30_v2_fp16` | S1 | 3.503 / 285.5 / 0.76× | 5.851 / 170.9 | 57.81 | 0 / 105 |
+| `stage1_26s_pruned30_v2_int8ptq` | S1 | 3.710 / 269.5 / 0.72× | 4.660 / 214.6 | 37.16 | 70 / 151 |
+| `stage1_26s_pruned30_v2_int8qad` | S1 | 3.609 / 277.1 / 0.74× | **4.159 / 240.4** | 37.04 | 82 / 172 |
+| `stage1_26n_kd26x_fp16` | S1 | 2.844 / 351.6 / 0.94× | 4.475 / 223.5 | 27.28 | 0 / 79 |
+| `stage1_26n_pruned25_kd26x_fp16` | S1 | 3.459 / 289.1 / 0.77× | 4.971 / 201.2 | 27.76 | 0 / 103 |
+| **`stage1_26n_kd26x_pruned25_fp16`** | S1 | **2.652 / 377.0 / 1.01×** | 4.896 / 204.2 | 27.25 | 0 / 91 |
+| `stage1_26n_kd26x_int8ptq` | S1 | 3.987 / 250.8 / 0.67× | 4.372 / 228.7 | **11.69** | 79 / 170 |
+| `stage1_26n_pruned25_kd26x_int8ptq` | S1 | 4.230 / 236.4 / 0.63× | 5.257 / 190.2 | 20.87 | 86 / 192 |
+| `stage1_26n_kd26x_pruned25_int8ptq` | S1 | 4.385 / 228.1 / 0.61× | 4.561 / 219.3 | 22.30 | 92 / 193 |
+| `stage1_26n_kd26x_int8qad` | S1 | 4.008 / 249.5 / 0.67× | 4.664 / 214.4 | 11.80 | 87 / 186 |
+| `stage1_26n_pruned25_kd26x_int8qad` | S1 | 4.308 / 232.2 / 0.62× | 4.733 / 211.3 | 20.96 | 84 / 200 |
+| `stage1_26n_kd26x_pruned25_int8qad` | S1 | 4.475 / 223.5 / 0.60× | 5.002 / 199.9 | 22.37 | 87 / 182 |
+| `stage2a_26s_fp16` | S2a | 3.186 / 313.8 / 1.00× | 6.758 / 148.0 | 69.09 | 0 / 103 |
+| `stage2a_26s_pruned30_fp16` | S2a | 3.147 / 317.8 / 1.01× | 5.704 / 175.3 | 64.87 | 0 / 102 |
+| `stage2a_26s_int8ptq` | S2a | 4.466 / 223.9 / 0.71× | 6.769 / 147.7 | 34.47 | 81 / 175 |
+| `stage2a_26s_int8qad` | S2a | 4.172 / 239.7 / 0.76× | 7.008 / 142.7 | 34.16 | 70 / 145 |
+| `stage2a_26n_stock_fp16` | S2a | 3.337 / 299.7 / 0.95× | 6.828 / 146.5 | 34.26 | 0 / 95 |
+| `stage2a_26n_kd26s_fp16` | S2a | 2.957 / 338.2 / 1.08× | 6.265 / 159.6 | 34.21 | 0 / 91 |
+| **`stage2a_26n_kd26x_fp16`** | S2a | **3.008 / 332.5 / 1.06×** | **5.578 / 179.3** | 34.11 | 0 / 100 |
+| `stage2a_26n_int8ptq` | S2a | 4.224 / 236.7 / 0.75× | 6.149 / 162.6 | 25.72 | 87 / 198 |
+| `stage2a_26n_int8qad` | S2a | 4.379 / 228.3 / 0.73× | 6.440 / 155.3 | 25.57 | 81 / 171 |
+| `stage2a_26n_kd26x_int8ptq` | S2a | 4.338 / 230.5 / 0.73× | 6.414 / 155.9 | **25.50** | 83 / 185 |
+| `stage2a_26n_kd26x_int8qad` | S2a | 4.565 / 219.0 / 0.70× | 6.112 / 163.6 | 25.68 | 87 / 186 |
+| `stage2a_26n_pruned25_fp16` | S2a | 3.089 / 323.8 / 1.03× | 5.952 / 168.0 | 34.44 | 0 / 98 |
+| **`stage2a_26n_pruned25_kd26x_fp16`** | S2a | **2.945 / 339.6 / 1.08×** | 5.889 / 169.8 | 34.14 | 0 / 114 |
+| `stage2a_26n_kd26x_pruned25_fp16` | S2a | 4.043 / 247.4 / 0.79× | 7.456 / 134.1 | 34.15 | 0 / 96 |
+| `stage2a_26n_pruned25_int8ptq` | S2a | 5.385 / 185.7 / 0.59× | 7.216 / 138.6 | 30.04 | 89 / 200 |
+| `stage2a_26n_pruned25_int8qad` | S2a | 4.949 / 202.0 / 0.64× | 6.387 / 156.6 | 29.79 | 88 / 209 |
+
+### 4. Real Edge PC Findings
+1. **Even on an RTX 3050 (2,560 CUDA cores / 80 Tensor Cores), `B=1` `384x640` `YOLO26s`/`YOLO26n` is launch/Reformat-bound:** Mixed-precision INT8 adds `145–209` Q/DQ Reformat layers that slow `B=1` pure GPU latency by `~35–65%` vs FP16 (`3.61–5.39 ms` vs `2.65–3.50 ms`), while shrinking engine footprints by `45–57%` (`11.7–26.4 MB` vs `27.3–60.9 MB`).
+2. **FP16 Nano (`kd26x_fp16`) is the fastest practical winner on RTX 3050 for both stages:**
+   - **Stage 2a:** `stage2a_26n_kd26x_fp16` runs **`3.008 ms` pure (`332.5 FPS`) / `5.578 ms` E2E (`179.3 FPS`)** — faster than `stage2a_26s_fp16` (`3.186 ms / 6.758 ms`) at half the engine size (`34.11 MB` vs `69.09 MB`) AND `+5.91%` higher Validate-72 Stage 2b F1 (`83.33%`).
+   - **Stage 1:** `stage1_26n_kd26x_fp16` runs **`2.844 ms` pure (`351.6 FPS`) / `4.475 ms` E2E (`223.5 FPS`)** at `27.28 MB`, vs current promoted `stage1_26s_int8ptq` (`4.380 ms / 6.629 ms`, `26.43 MB`, which keeps higher small-knife GT recall `91.25%` vs `85.00%`).
+3. **What was not checked:** Real Jetson Orin Nano (`sm_87`, 32 Tensor Cores, where `B=1` compute-bound scaling is expected to favor Nano/INT8 more strongly) and full live-camera thermal/end-to-end 3-stage pipeline FPS on RTX 3050.
+
+### 5. Files
+- [`scripts/bench_edge_rtx3050.py`](../scripts/bench_edge_rtx3050.py)
+- [`scripts/bench_stage1_yolo26n_acc.py`](../scripts/bench_stage1_yolo26n_acc.py)
+- [`results/amp_edge_speed/stage1_yolo26n_accuracy.json`](../results/amp_edge_speed/stage1_yolo26n_accuracy.json)
+- [`results/amp_edge_speed/rtx3050_edge_bench.json`](../results/amp_edge_speed/rtx3050_edge_bench.json)

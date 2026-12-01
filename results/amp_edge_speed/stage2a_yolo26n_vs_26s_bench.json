@@ -1848,5 +1848,272 @@
       "p3_med": 0.0,
       "kpt_norm_med": 0.0456
     }
+  },
+  "yolo26n-pose_pruned25_kd26x_fp16": {
+    "complexity": {
+      "macs_g": 2.29,
+      "params_m": 2.659
+    },
+    "engine_size_mb": 33.01,
+    "trt_profile": {
+      "total_layers": 266,
+      "precisions": {
+        "UNKNOWN": 266
+      },
+      "reformat_layers": 99,
+      "fused_q_conv_layers": 0,
+      "layer_types": {
+        "Reformat": 51,
+        "CaskConvolution": 85,
+        "kgen": 51,
+        "NoOp": 50,
+        "CaskGemmConvolution": 16,
+        "CaskPooling": 3,
+        "Shuffle": 2,
+        "gemm": 4,
+        "Resize": 2,
+        "CaskJitConv": 2
+      }
+    },
+    "latency_b1_e2e": {
+      "input_dtype": "torch.float16",
+      "pure_gpu_mean_ms": 1.939,
+      "pure_gpu_median_ms": 1.8995,
+      "pure_gpu_p95_ms": 2.0761,
+      "pure_gpu_fps": 515.7,
+      "e2e_1920x1440_mean_ms": 4.393,
+      "e2e_1920x1440_fps": 227.6
+    },
+    "proxy_b1": {
+      "batch": 1,
+      "mean_ms": 1.6879,
+      "median_ms": 1.6712,
+      "per_img_ms": 1.6879,
+      "agg_fps": 592.4,
+      "speedup_vs_s": 0.946
+    },
+    "proxy_b10": {
+      "batch": 10,
+      "mean_ms": 3.2066,
+      "median_ms": 3.1959,
+      "per_img_ms": 0.3207,
+      "agg_fps": 3118.5,
+      "est_orin_b1_ms": 8.72,
+      "speedup_vs_s": 1.72
+    },
+    "take002_300": {
+      "n_frames": 300,
+      "detected": 300,
+      "unique_ids": 2,
+      "id_switches": 2,
+      "bbox_iou_med": 0.83661,
+      "kpt_px_med": 11.49,
+      "kpt_px_p95": 50.395,
+      "kpt_px_max": 230.844,
+      "kpt_norm_med": 0.042,
+      "kpt_norm_p95": 0.1449
+    },
+    "take002_150": {
+      "n_frames": 150,
+      "detected": 150,
+      "unique_ids": 1,
+      "id_switches": 0,
+      "bbox_iou_med": 0.82725,
+      "kpt_px_med": 12.965,
+      "kpt_px_p95": 63.954,
+      "kpt_px_max": 230.844,
+      "kpt_norm_med": 0.0505,
+      "kpt_norm_p95": 0.1821
+    },
+    "take002_300_vs_26x": {
+      "n_frames": 300,
+      "detected": 300,
+      "unique_ids": 2,
+      "id_switches": 2,
+      "bbox_iou_med": 0.84463,
+      "kpt_px_med": 10.589,
+      "kpt_px_p95": 50.387,
+      "kpt_px_max": 217.711,
+      "kpt_norm_med": 0.0398,
+      "kpt_norm_p95": 0.1466
+    },
+    "validate_stage2b": {
+      "all_mp4": {
+        "n_videos": 145,
+        "tp": 48,
+        "fp": 3,
+        "fn": 56,
+        "tn": 38,
+        "precision": 94.12,
+        "recall": 46.15,
+        "f1": 61.94,
+        "accuracy": 59.31,
+        "t1_pct": 45.5,
+        "t2_pct": 37.9,
+        "t3_pct": 16.6
+      },
+      "subset_77": {
+        "n_videos": 72,
+        "tp": 19,
+        "fp": 2,
+        "fn": 14,
+        "tn": 37,
+        "precision": 90.48,
+        "recall": 57.58,
+        "f1": 70.37,
+        "accuracy": 77.78,
+        "t1_pct": 51.4,
+        "t2_pct": 27.8,
+        "t3_pct": 20.8
+      }
+    },
+    "lab_segments_stage2b": {
+      "n_clips": 59,
+      "tp": 0,
+      "fp": 0,
+      "fn": 31,
+      "tn": 28,
+      "attack_recall": 0.0,
+      "normal_fa": 0.0,
+      "precision": 0.0,
+      "f1": 0.0,
+      "p1_med": 0.0025,
+      "p2_med": 0.0,
+      "p3_med": 0.0,
+      "kpt_norm_med": 0.0477
+    }
+  },
+  "yolo26n-pose_kd26x_pruned25_fp16": {
+    "complexity": {
+      "macs_g": 2.299,
+      "params_m": 2.67
+    },
+    "engine_size_mb": 32.59,
+    "trt_profile": {
+      "total_layers": 246,
+      "precisions": {
+        "UNKNOWN": 246
+      },
+      "reformat_layers": 78,
+      "fused_q_conv_layers": 0,
+      "layer_types": {
+        "Reformat": 48,
+        "CaskConvolution": 85,
+        "NoOp": 34,
+        "kgen": 52,
+        "CaskGemmConvolution": 16,
+        "CaskPooling": 3,
+        "gemm": 4,
+        "Resize": 2,
+        "CaskJitConv": 2
+      }
+    },
+    "latency_b1_e2e": {
+      "input_dtype": "torch.float16",
+      "pure_gpu_mean_ms": 1.9191,
+      "pure_gpu_median_ms": 1.8698,
+      "pure_gpu_p95_ms": 2.3527,
+      "pure_gpu_fps": 521.1,
+      "e2e_1920x1440_mean_ms": 5.514,
+      "e2e_1920x1440_fps": 181.3
+    },
+    "proxy_b1": {
+      "batch": 1,
+      "mean_ms": 1.6286,
+      "median_ms": 1.6189,
+      "per_img_ms": 1.6286,
+      "agg_fps": 614.0,
+      "speedup_vs_s": 0.981
+    },
+    "proxy_b10": {
+      "batch": 10,
+      "mean_ms": 3.2683,
+      "median_ms": 3.2532,
+      "per_img_ms": 0.3268,
+      "agg_fps": 3059.7,
+      "est_orin_b1_ms": 8.89,
+      "speedup_vs_s": 1.687
+    },
+    "take002_300": {
+      "n_frames": 300,
+      "detected": 300,
+      "unique_ids": 2,
+      "id_switches": 2,
+      "bbox_iou_med": 0.91063,
+      "kpt_px_med": 10.651,
+      "kpt_px_p95": 38.092,
+      "kpt_px_max": 135.715,
+      "kpt_norm_med": 0.0334,
+      "kpt_norm_p95": 0.1113
+    },
+    "take002_150": {
+      "n_frames": 150,
+      "detected": 150,
+      "unique_ids": 1,
+      "id_switches": 0,
+      "bbox_iou_med": 0.90795,
+      "kpt_px_med": 11.199,
+      "kpt_px_p95": 44.057,
+      "kpt_px_max": 135.715,
+      "kpt_norm_med": 0.0366,
+      "kpt_norm_p95": 0.1257
+    },
+    "take002_300_vs_26x": {
+      "n_frames": 300,
+      "detected": 300,
+      "unique_ids": 2,
+      "id_switches": 2,
+      "bbox_iou_med": 0.92334,
+      "kpt_px_med": 10.111,
+      "kpt_px_p95": 38.066,
+      "kpt_px_max": 127.65,
+      "kpt_norm_med": 0.0324,
+      "kpt_norm_p95": 0.1102
+    },
+    "validate_stage2b": {
+      "all_mp4": {
+        "n_videos": 145,
+        "tp": 53,
+        "fp": 1,
+        "fn": 51,
+        "tn": 40,
+        "precision": 98.15,
+        "recall": 50.96,
+        "f1": 67.09,
+        "accuracy": 64.14,
+        "t1_pct": 47.6,
+        "t2_pct": 31.7,
+        "t3_pct": 20.7
+      },
+      "subset_77": {
+        "n_videos": 72,
+        "tp": 20,
+        "fp": 0,
+        "fn": 13,
+        "tn": 39,
+        "precision": 100.0,
+        "recall": 60.61,
+        "f1": 75.47,
+        "accuracy": 81.94,
+        "t1_pct": 52.8,
+        "t2_pct": 22.2,
+        "t3_pct": 25.0
+      }
+    },
+    "lab_segments_stage2b": {
+      "n_clips": 59,
+      "tp": 0,
+      "fp": 4,
+      "fn": 31,
+      "tn": 24,
+      "attack_recall": 0.0,
+      "normal_fa": 14.29,
+      "precision": 0.0,
+      "f1": 0.0,
+      "p1_med": 0.0022,
+      "p2_med": 0.0,
+      "p3_med": 0.0,
+      "kpt_norm_med": 0.0415
+    }
   }
 }

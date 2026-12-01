@@ -54,10 +54,11 @@ def main():
             print(f"[SKIP] Missing engine: {eng}", flush=True)
             continue
         print(f"\n=== Evaluating {stem} ===", flush=True)
-        gt_sweep = sweep_gt(eng, gt_imgs, confs=CONFS)
+        gt_sweep, det = sweep_gt(eng, gt_imgs, confs=CONFS)
+        del det
         best_c = max(gt_sweep.keys(), key=lambda c: gt_sweep[c]["f1"])
         lab_confs = sorted({0.20, 0.22, float(best_c)})
-        lab = {str(c): eval_lab_holdout(eng, conf=c) for c in lab_confs}
+        lab = eval_lab_holdout([(f"{stem}@{c}", eng, c) for c in lab_confs])
         payload[stem] = {
             "engine": f"weights/{stem}.engine",
             "gt_sweep": gt_sweep,
