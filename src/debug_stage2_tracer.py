@@ -69,7 +69,7 @@ if REPO_DIR not in sys.path:
 from src.inference_production_pipeline import ProductionHierarchicalPipeline
 from src.pipeline_buffer import FrameItem
 from src.skeleton_utils import interpolate_missing_joints, smooth_kinematics
-from src.stage2b_staircase import rasterize_heatmap_from_coords
+from src.stage2b_staircase import blend_probs, rasterize_heatmap_from_coords
 from src.weapon_gate import wrist_to_box_distance
 
 
@@ -273,6 +273,8 @@ def _simulate_cascade(p1, p2, p3, eng) -> str:
         return f"T2 discard (p2<{eng.p_low2:.2f})"
     if p2 >= eng.p_high2:
         return f"T2 ALARM (p2>={eng.p_high2:.2f})"
+    if eng.blend:
+        p3 = blend_probs((p1, p2, p3))
     return f"T3 {'ALARM' if p3 >= eng.tau3 else 'clear'} (p3 vs tau {eng.tau3:.2f})"
 
 

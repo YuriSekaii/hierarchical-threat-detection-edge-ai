@@ -11,7 +11,7 @@ echo.
 echo [INFO] Pipeline Stack:
 echo        - Stage 1: Distilled YOLO26n FP16 (stage1_yolo26n_kd26x_fp16 TensorRT Engine, Hungarian NMS-Free)
 echo        - Stage 2a: Distilled YOLO26n-Pose FP16 + ByteTrack Actor Locking (yolo26n-pose_kd26x_fp16 TensorRT Engine)
-echo        - Stage 2b: Champion 2 Staircase Cascade (PoseConv3D T3 -^> DT3 -^> ST-GCN)
+echo        - Stage 2b: relabel_v1 3-Model Output Blend (PoseConv3D T3 + DT3 + ST-GCN TensorRT)
 echo        - Buffer:  In-Memory TurboJPEG Ring Buffer (~188.5 MB RAM)
 echo.
 echo [INFO] Hardware Enforcement: Strict NVIDIA CUDA GPU Active (No CPU Fallback)

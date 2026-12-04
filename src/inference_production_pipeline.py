@@ -6,7 +6,7 @@ Modular Orchestrator integrating:
 1. Hybrid Hot-Ring + Async TurboJPEG Buffer (src/pipeline_buffer.py) -> 0.0 ms hot window access, ~188.5 MB RAM
 2. Stage 1 Handheld Weapon Detector (src/stage1_detector.py) -> Distilled YOLO26n FP16 (TensorRT NMS-Free, stage1_yolo26n_kd26x_fp16)
 3. Stage 2a Pose Tracker (src/stage2a_pose_tracker.py) -> Distilled YOLO26n-Pose FP16 TensorRT (yolo26n-pose_kd26x_fp16) + ByteTrack Actor Locking + Torso Normalization
-4. Stage 2b Staircase Cascade (src/stage2b_staircase.py) -> Champion 2 TensorRT (PoseConv3D T3 -> Distilled T3 -> ST-GCN, 1.0000 F1)
+4. Stage 2b Action Engine (src/stage2b_staircase.py) -> `relabel_v1` 3-Model Output Blend TensorRT (PoseConv3D T3 + Distilled T3 + ST-GCN)
 
 Architectural Upgrades (v6.20):
 - Decoupled Producer-Consumer Camera Ingestion Thread: `cap.read()` runs in a dedicated thread
@@ -196,7 +196,7 @@ class ProductionHierarchicalPipeline:
         static_min_move: float = 0.15,
         hand_gate: bool = True,
         hand_max_dist: float = 0.5,
-        stage2_models: str = "live",
+        stage2_models: str = "relabel_v1",
     ):
         self.camera_res = camera_res.lower()
         self.aspect_ratio = aspect_ratio.lower()
@@ -274,11 +274,14 @@ class ProductionHierarchicalPipeline:
                                                     self.stage2a_tracker.engine_path) or self.imgsz_override
             self.rect_imgsz = self.imgsz_override or self.rect_imgsz
 
-        # 4. Stage 2b Champion 2 Staircase Cascade Engine
+        # 4. Stage 2b Action Engine
         from models.ensemble_super import STAGE2_MODEL_SETS
         t1_key, t2_key, t3_key = STAGE2_MODEL_SETS[stage2_models]
-        # sim3 references place the alarm at p = 0.5 of the blended score; bounds outside 0-1 stop early exits
-        blend_args = dict(blend=True, p_low1=-1.0, p_high1=2.0, p_low2=-1.0, p_high2=2.0, tau3=0.5) if stage2_models == "sim3" else {}
+        # relabel_v1 and sim3 average all 3 tier scores (bounds outside 0-1 stop early exits); live/sim use staircase gating
+        if stage2_models in ("relabel_v1", "sim3"):
+            blend_args = dict(blend=True, p_low1=-1.0, p_high1=2.0, p_low2=-1.0, p_high2=2.0, tau3=0.5)
+        else:
+            blend_args = dict(blend=False, p_low1=0.20, p_high1=0.99, p_low2=0.35, p_high2=0.95, tau3=0.55)
         self.stage2b_engine = Stage2bStaircaseEngine(
             tier1_key=t1_key,
             tier2_key=t2_key,
@@ -1334,8 +1337,8 @@ if __name__ == "__main__":
                         help="Analyze clips even when the weapon is not near the actor's hand (gate on by default)")
     parser.add_argument("--hand-max-dist", type=float, default=0.5,
                         help="Max wrist-to-weapon-box distance in torso lengths for the weapon to count as held (default: 0.5)")
-    parser.add_argument("--stage2-models", choices=["live", "sim", "sim3"], default="live",
-                        help="Stage 2b cascade weights: 'live' (original), 'sim' (retrained on simulated skeletons) or 'sim3' (3-model blend)")
+    parser.add_argument("--stage2-models", choices=["relabel_v1", "live", "sim", "sim3"], default="relabel_v1",
+                        help="Stage 2b weights: 'relabel_v1' (default 3-model output blend), 'live' (original), 'sim' (simulated) or 'sim3' (3-ST-GCN blend)")
     parser.add_argument("--debug", action="store_true",
                         help="Run Stage 1/2 workers through src/debug_stage2_tracer.py (action log + analyzed-frame dumps in results/debug_stage2/)")
 

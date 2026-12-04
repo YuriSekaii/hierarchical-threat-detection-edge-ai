@@ -5,12 +5,14 @@ Subcommands:
   python scripts/stage2_relabel_bench.py --selftest
   python scripts/stage2_relabel_bench.py bench_before [--device cuda:0]
   python scripts/stage2_relabel_bench.py train_and_bench [--device cuda:0] [--seeds 1,2,3] [--steps 1200]
+  python scripts/stage2_relabel_bench.py deploy [--device cuda:0]
 """
 import argparse
 import csv
 import json
 import os
 import sys
+import time
 from collections import Counter
 
 import numpy as np
@@ -371,9 +373,118 @@ def selftest():
     print("selftest ok: all 6 boundary cases and zero train/eval leakage verified")
 
 
+def deploy(sets, dev):
+    import shutil
+    from export_onnx_models import export_stage2b_relabel
+    from src.engine_builder import ensure_engine
+    from src.skeleton_utils import normalize_skeleton_clip
+    from src.stage2b_staircase import Stage2bStaircaseEngine
+
+    save_dir = os.path.join(REPO_DIR, "results", "train_sim", "exp_relabel_v1")
+    weights_dir = os.path.join(REPO_DIR, "weights")
+    deploy_map = {
+        "t1": ("poseconv3d_tier3_relabel_v1.pth", "reference_data_poseconv3d_tier3_relabel_v1.pt", "poseconv3d_tier3_relabel_v1.onnx", "poseconv3d_tier3_relabel_v1.engine"),
+        "t2": ("poseconv3d_dt3_relabel_v1.pth", "reference_data_poseconv3d_dt3_relabel_v1.pt", "poseconv3d_dt3_relabel_v1.onnx", "poseconv3d_dt3_relabel_v1.engine"),
+        "t3": ("stgcn_relabel_v1.pth", "reference_data_stgcn_relabel_v1.pt", "stgcn_relabel_v1.onnx", "stgcn_relabel_v1.engine"),
+    }
+
+    cal_y0 = np.array([m[3] == 0 for m in sets["cal"][0]])
+    cal_z = []
+    stats = {}
+    for kind in ("t1", "t2", "t3"):
+        m = T.build(kind).to(dev)
+        src_pth = os.path.join(save_dir, f"{kind}_s1.pth")
+        m.load_state_dict(torch.load(src_pth, map_location=dev, weights_only=True))
+        m.eval()
+        cal_logits = run_model(m, kind, sets["cal"][1], dev)[0].numpy()
+        mu = float(cal_logits[cal_y0].mean())
+        sd = float(cal_logits[cal_y0].std() + 1e-6)
+        cal_z.append((cal_logits - mu) / sd)
+        stats[kind] = (src_pth, os.path.join(save_dir, f"{kind}_s1_ref.pt"), mu, sd)
+
+    b = cal_bounds(sets["cal"][0], np.mean(cal_z, 0))
+    print(f"[deploy] cal bounds: normal_q99={b['normal_q99']:.4f} best_f1_cal={b['best_f1_cal']:.4f} normal_bound={b['normal_bound']:.4f}")
+
+    for kind, (pth_name, ref_name, _, _) in deploy_map.items():
+        src_pth, src_ref, mu, sd = stats[kind]
+        shutil.copyfile(src_pth, os.path.join(weights_dir, pth_name))
+        ref = torch.load(src_ref, map_location="cpu", weights_only=False)
+        ref.update({
+            "version": f"{kind}_relabel_v1",
+            "score_mode": "logit",
+            "logit_mean": mu,
+            "logit_std": sd,
+            "optimal_threshold": float(b["normal_q99"]),
+            "thr_normal_q99": float(b["normal_q99"]),
+            "thr_best_f1_cal": float(b["best_f1_cal"]),
+            "thr_normal_bound": float(b["normal_bound"]),
+            "classes": T.CLASSES[1:],
+        })
+        torch.save(ref, os.path.join(weights_dir, ref_name))
+    print("[deploy] Saved .pth and reference_data_*.pt to weights/")
+
+    export_stage2b_relabel()
+    for _, _, onnx_name, eng_name in deploy_map.values():
+        eng_path = os.path.join(weights_dir, eng_name)
+        if os.path.exists(eng_path):
+            os.remove(eng_path)
+        ensure_engine(os.path.join(weights_dir, onnx_name), eng_path, workspace_gb=1.0)
+
+    # Full PyTorch vs TensorRT parity verification through Stage2bStaircaseEngine.evaluate_clip
+    norm_sets = {
+        spl: (sets[spl][0], [torch.from_numpy(normalize_skeleton_clip(w)).float() for w in sets[spl][1]])
+        for spl in ("test14", "test31", "test_confuser")
+    }
+    parity = {"cal_bounds": b, "backends": {}}
+    probs_by_backend = {}
+    for backend in ("pytorch", "tensorrt"):
+        eng = Stage2bStaircaseEngine(device=dev, backend=backend)
+        probs_by_backend[backend] = {}
+        parity["backends"][backend] = {}
+        for spl, (meta, clips) in norm_sets.items():
+            # Warmup
+            for w in clips[:3]:
+                eng.evaluate_clip(w)
+            probs, lats = [], []
+            for w in clips:
+                t0 = time.perf_counter()
+                r = eng.evaluate_clip(w)
+                lats.append((time.perf_counter() - t0) * 1000.0)
+                probs.append(float(r["confidence"]))
+            probs_arr = np.array(probs, dtype=np.float64)
+            probs_by_backend[backend][spl] = probs_arr
+            m_res = measure_exact(meta, probs_arr, {"normal_q99": 0.5})
+            m_res["median_clip_ms"] = round(float(np.median(lats)), 3)
+            m_res["p95_clip_ms"] = round(float(np.percentile(lats, 95)), 3)
+            parity["backends"][backend][spl] = m_res
+        print_summary(f"deploy:{backend}", parity["backends"][backend])
+
+    # Check exact seed-1 match vs bench_after.json & PyTorch vs TensorRT diff
+    after_path = os.path.join(OUT_DIR, "bench_after.json")
+    if os.path.exists(after_path):
+        seed1 = json.load(open(after_path, encoding="utf-8"))["per_seed"][0]["output_blend"]
+        for spl in ("test14", "test31", "test_confuser"):
+            got = parity["backends"]["pytorch"][spl]["normal_q99"]
+            exp = seed1[spl]["normal_q99"]
+            for k in ("TP", "FP", "TN", "FN"):
+                assert got[k] == exp[k], f"Seed-1 PyTorch mismatch on {spl} {k}: {got[k]} vs {exp[k]}"
+        print("[deploy] PyTorch Stage2bStaircaseEngine matches bench_after.json seed-1 output_blend normal_q99 exactly.")
+
+    parity["max_abs_prob_diff"] = {
+        spl: round(float(np.max(np.abs(probs_by_backend["pytorch"][spl] - probs_by_backend["tensorrt"][spl]))), 6)
+        for spl in ("test14", "test31", "test_confuser")
+    }
+    print(f"[deploy] Max |PyTorch - TensorRT| prob diff: {parity['max_abs_prob_diff']}")
+
+    out_p = os.path.join(OUT_DIR, "deploy_parity.json")
+    with open(out_p, "w", encoding="utf-8") as f:
+        json.dump(parity, f, indent=1)
+    print(f"Saved -> {out_p}")
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", nargs="?", choices=["bench_before", "train_and_bench"])
+    ap.add_argument("cmd", nargs="?", choices=["bench_before", "train_and_bench", "deploy"])
     ap.add_argument("--device", default="cuda:0")
     ap.add_argument("--seeds", default="1,2,3")
     ap.add_argument("--steps", type=int, default=1200)
@@ -453,6 +564,8 @@ def main():
         with open(out_p, "w", encoding="utf-8") as f:
             json.dump({"mean": agg, "per_seed": per_seed}, f, indent=1)
         print(f"Saved -> {out_p}")
+    elif args.cmd == "deploy":
+        deploy(sets, dev)
 
 
 if __name__ == "__main__":

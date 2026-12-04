@@ -1,0 +1,175 @@
+{
+ "cal_bounds": {
+  "normal_q99": 2.36629581451416,
+  "normal_bound": 4.549273490905762,
+  "best_f1_cal": 1.4411894226074218,
+  "attack_bound": 1.424426293373108
+ },
+ "backends": {
+  "pytorch": {
+   "test14": {
+    "windows_total": 1976,
+    "windows_violent": 854,
+    "windows_normal": 1122,
+    "events_total": 142,
+    "normal_min": 6.23,
+    "auc_window": 0.9446663911466225,
+    "normal_q99": {
+     "thr": 0.5,
+     "TP": 620,
+     "FP": 55,
+     "TN": 1067,
+     "FN": 234,
+     "precision": 0.9185,
+     "recall": 0.726,
+     "f1": 0.811,
+     "fpr": 0.049,
+     "pre_onset_fpr": 0.0625,
+     "post_end_fpr": 0.0597,
+     "events_caught": 128,
+     "fa_events": 9,
+     "fa_per_min": 1.44
+    },
+    "median_clip_ms": 10.854,
+    "p95_clip_ms": 11.313
+   },
+   "test31": {
+    "windows_total": 649,
+    "windows_violent": 290,
+    "windows_normal": 359,
+    "events_total": 41,
+    "normal_min": 1.99,
+    "auc_window": 0.9640572471424456,
+    "normal_q99": {
+     "thr": 0.5,
+     "TP": 187,
+     "FP": 11,
+     "TN": 348,
+     "FN": 103,
+     "precision": 0.9444,
+     "recall": 0.6448,
+     "f1": 0.7664,
+     "fpr": 0.0306,
+     "pre_onset_fpr": 0.0625,
+     "post_end_fpr": 0.0222,
+     "events_caught": 40,
+     "fa_events": 5,
+     "fa_per_min": 2.51
+    },
+    "median_clip_ms": 10.925,
+    "p95_clip_ms": 11.311
+   },
+   "test_confuser": {
+    "windows_total": 1155,
+    "windows_violent": 395,
+    "windows_normal": 760,
+    "events_total": 54,
+    "normal_min": 4.22,
+    "auc_window": 0.9782211858760825,
+    "normal_q99": {
+     "thr": 0.5,
+     "TP": 320,
+     "FP": 27,
+     "TN": 733,
+     "FN": 75,
+     "precision": 0.9222,
+     "recall": 0.8101,
+     "f1": 0.8625,
+     "fpr": 0.0355,
+     "pre_onset_fpr": 0.1818,
+     "post_end_fpr": 0.069,
+     "events_caught": 51,
+     "fa_events": 6,
+     "fa_per_min": 1.42
+    },
+    "median_clip_ms": 10.907,
+    "p95_clip_ms": 11.415
+   }
+  },
+  "tensorrt": {
+   "test14": {
+    "windows_total": 1976,
+    "windows_violent": 854,
+    "windows_normal": 1122,
+    "events_total": 142,
+    "normal_min": 6.23,
+    "auc_window": 0.9446684784196837,
+    "normal_q99": {
+     "thr": 0.5,
+     "TP": 619,
+     "FP": 55,
+     "TN": 1067,
+     "FN": 235,
+     "precision": 0.9184,
+     "recall": 0.7248,
+     "f1": 0.8102,
+     "fpr": 0.049,
+     "pre_onset_fpr": 0.0625,
+     "post_end_fpr": 0.0597,
+     "events_caught": 128,
+     "fa_events": 9,
+     "fa_per_min": 1.44
+    },
+    "median_clip_ms": 3.838,
+    "p95_clip_ms": 4.388
+   },
+   "test31": {
+    "windows_total": 649,
+    "windows_violent": 290,
+    "windows_normal": 359,
+    "events_total": 41,
+    "normal_min": 1.99,
+    "auc_window": 0.9640668523676881,
+    "normal_q99": {
+     "thr": 0.5,
+     "TP": 187,
+     "FP": 11,
+     "TN": 348,
+     "FN": 103,
+     "precision": 0.9444,
+     "recall": 0.6448,
+     "f1": 0.7664,
+     "fpr": 0.0306,
+     "pre_onset_fpr": 0.0625,
+     "post_end_fpr": 0.0222,
+     "events_caught": 40,
+     "fa_events": 5,
+     "fa_per_min": 2.51
+    },
+    "median_clip_ms": 3.83,
+    "p95_clip_ms": 4.271
+   },
+   "test_confuser": {
+    "windows_total": 1155,
+    "windows_violent": 395,
+    "windows_normal": 760,
+    "events_total": 54,
+    "normal_min": 4.22,
+    "auc_window": 0.9782145236508993,
+    "normal_q99": {
+     "thr": 0.5,
+     "TP": 320,
+     "FP": 27,
+     "TN": 733,
+     "FN": 75,
+     "precision": 0.9222,
+     "recall": 0.8101,
+     "f1": 0.8625,
+     "fpr": 0.0355,
+     "pre_onset_fpr": 0.1818,
+     "post_end_fpr": 0.069,
+     "events_caught": 51,
+     "fa_events": 6,
+     "fa_per_min": 1.42
+    },
+    "median_clip_ms": 3.829,
+    "p95_clip_ms": 4.265
+   }
+  }
+ },
+ "max_abs_prob_diff": {
+  "test14": 0.000691,
+  "test31": 0.000511,
+  "test_confuser": 0.000569
+ }
+}

@@ -151,11 +151,35 @@ MODEL_REGISTRY = {
         "family": "gcn",
         "weights": "weights/stgcn_sim3_mix.pth",
         "ref": "weights/reference_data_stgcn_sim3_mix.pt"
+    },
+    # Retrained on frame-exact relabeled real datasets (scripts/stage2_relabel_bench.py, reports/MODIFICATION_REPORT_STAGE2_FRAME_RELABEL.md)
+    "pc3d_tier3_relabel_v1": {
+        "name": "PoseConv3D Tier 3 (relabel_v1)",
+        "family": "poseconv3d",
+        "base_channels": 12,
+        "feature_dim": 256,
+        "weights": "weights/poseconv3d_tier3_relabel_v1.pth",
+        "ref": "weights/reference_data_poseconv3d_tier3_relabel_v1.pt"
+    },
+    "pc3d_dt3_relabel_v1": {
+        "name": "PoseConv3D Distilled Tier 3 (relabel_v1)",
+        "family": "poseconv3d",
+        "base_channels": 12,
+        "feature_dim": 256,
+        "weights": "weights/poseconv3d_dt3_relabel_v1.pth",
+        "ref": "weights/reference_data_poseconv3d_dt3_relabel_v1.pt"
+    },
+    "stgcn_relabel_v1": {
+        "name": "ST-GCN (relabel_v1)",
+        "family": "gcn",
+        "weights": "weights/stgcn_relabel_v1.pth",
+        "ref": "weights/reference_data_stgcn_relabel_v1.pt"
     }
 }
 
 # Stage 2b cascade model sets: (tier 1, tier 2, tier 3)
 STAGE2_MODEL_SETS = {
+    "relabel_v1": ("pc3d_tier3_relabel_v1", "pc3d_dt3_relabel_v1", "stgcn_relabel_v1"),
     "live": ("pc3d_tier3", "pc3d_dt3", "stgcn"),
     # retrained set: both PoseConv3D tiers are calibrated as pass-through (never discard or alarm), the ST-GCN alone decides
     "sim": ("pc3d_dt3_sim", "pc3d_tier3_sim", "stgcn_sim"),
@@ -227,6 +251,9 @@ def load_model_instance(model_key, device):
         "inv_Sigma_0": inv_Sigma_0,
         "inv_Sigma_c": inv_Sigma_c,
         "tau": tau,
+        "score_mode": ref.get("score_mode", "rmd"),
+        "logit_mean": float(ref.get("logit_mean", 0.0)),
+        "logit_std": float(ref.get("logit_std", 1.0)),
         "requires_heatmap": fam == "poseconv3d"
     }
 

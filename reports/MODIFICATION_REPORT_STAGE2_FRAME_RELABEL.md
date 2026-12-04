@@ -1,6 +1,6 @@
 # Modification Report: Frame-Exact Stage 2 Real Dataset Relabeling & Retraining (2026-12-04)
 
-**Status: dataset relabeled, audited, benchmarked before & after retraining, and retrained 3-model weights saved to `results/train_sim/exp_relabel_v1/` (no shipped weights in `weights/` or legacy files in `data/lab_recordings/` were modified).**
+**Status: dataset relabeled, audited, benchmarked before & after retraining, and `exp_relabel_v1:output_blend` (seed 1, calibrated at `normal_q99`) promoted as the new default Stage 2b baseline (`relabel_v1`) with ONNX + TensorRT FP16 engines exported to `weights/` (no legacy shipped weights in `weights/` or recordings in `data/lab_recordings/` were modified).**
 
 ---
 
@@ -112,13 +112,35 @@ Training (`exp_relabel_v1`, 3-model recipe: ST-GCN `t3`, PoseConv3D `t1`, RKD-di
 - **Simulated datasets** (`Simulated`, `Simulated_v2`, `exp_A_old`, `exp_H_all`) were intentionally skipped per user request.
 - Two `Validate/OOD` videos (`clip_1772784650784.mp4`, `clip_1772784689752.mp4`) have no XML skeleton files and were excluded.
 - The 522 Pass-1 violent events where existing Stage 2 models agreed (`>= 2.0` torso/s wrist speed, `high` confidence) were not re-audited with skeleton overlays in Pass 2.
-- End-to-end Stage 1 + Stage 2a + Stage 2b TensorRT integration on live video/webcam was not run (these benchmarks evaluate Stage 2b on extracted skeletons, and weights were saved to `results/train_sim/exp_relabel_v1/` rather than exported to `weights/`).
+- End-to-end Stage 1 + Stage 2a + Stage 2b TensorRT integration on live video/webcam (live camera feed) and Edge PC (RTX 3050) / Jetson AGX Orin latency were not run in this step (pipeline `--dry-run` with synthetic frames passed on both TensorRT and PyTorch backends).
 
 ---
 
-## 6. Files
+## 6. Baseline Promotion (`relabel_v1`) & PyTorch vs. TensorRT FP16 Parity
+
+Promoted `exp_relabel_v1:output_blend` (seed 1, `normal_q99` threshold `2.3663` on `cal` standardized logits) as the default Stage 2b baseline (`--stage2-models relabel_v1`):
+
+```powershell
+.venv\Scripts\python.exe scripts/stage2_relabel_bench.py deploy --device cuda:0
+```
+
+| Backend | Split | Window AUC | `normal_q99` P / R / F1 | TP / FP | Ev Caught / FA | Max \|PT - TRT\| Prob Diff | Median / p95 Clip (ms) |
+|---|---|---|---|---|---|---|---|
+| PyTorch Eager | `test14` | 0.9447 | 0.9185 / 0.7260 / 0.8110 | 620 / 55 | 128/142, 9 FA | — | 10.85 / 11.31 |
+| TensorRT FP16 | `test14` | 0.9447 | 0.9184 / 0.7248 / 0.8102 | 619 / 55 | 128/142, 9 FA | 0.000691 | 3.84 / 4.39 |
+| PyTorch Eager | `test31` | 0.9641 | 0.9444 / 0.6448 / 0.7664 | 187 / 11 | 40/41, 5 FA | — | 10.93 / 11.31 |
+| TensorRT FP16 | `test31` | 0.9641 | 0.9444 / 0.6448 / 0.7664 | 187 / 11 | 40/41, 5 FA | 0.000511 | 3.83 / 4.27 |
+| PyTorch Eager | `test_confuser` | 0.9782 | 0.9222 / 0.8101 / 0.8625 | 320 / 27 | 51/54, 6 FA | — | 10.91 / 11.42 |
+| TensorRT FP16 | `test_confuser` | 0.9782 | 0.9222 / 0.8101 / 0.8625 | 320 / 27 | 51/54, 6 FA | 0.000569 | 3.83 / 4.27 |
+
+- PyTorch `Stage2bStaircaseEngine` matched `bench_after.json` seed-1 `output_blend` `normal_q99` TP/FP/TN/FN identically across all 3 splits.
+- Legacy sets (`live`, `sim`, `sim3`) remain selectable via `--stage2-models`.
+
+---
+
+## 7. Files
 
 - Labels & audit logs: `data/stage2_relabel/intervals.csv`, `data/stage2_relabel/disagreements_and_unsure.csv`
-- Scripts: `scripts/stage2_relabel_sheets.py`, `scripts/stage2_relabel_crosscheck.py`, `scripts/stage2_relabel_bench.py`
-- Benchmark JSONs: `results/stage2_relabel/bench_before.json`, `results/stage2_relabel/bench_after.json`
-- Seed-1 retrained weights (local dev PC, not committed): `results/train_sim/exp_relabel_v1/{t1,t2,t3}_s1.{pth,pt}`
+- Scripts & runtime: `scripts/stage2_relabel_sheets.py`, `scripts/stage2_relabel_crosscheck.py`, `scripts/stage2_relabel_bench.py`, `scripts/export_onnx_models.py`, `models/ensemble_super.py`, `src/stage2b_staircase.py`, `src/inference_production_pipeline.py`, `src/debug_stage2_tracer.py`, `run_webcam_tensorrt.bat`, `run_webcam_pytorch.bat`, `tests/test_stage2_blend.py`
+- Benchmark JSONs: `results/stage2_relabel/bench_before.json`, `results/stage2_relabel/bench_after.json`, `results/stage2_relabel/deploy_parity.json`
+- Deployed weights/blueprints/engines (local, not committed): `weights/{poseconv3d_tier3_relabel_v1,poseconv3d_dt3_relabel_v1,stgcn_relabel_v1}.{pth,onnx,engine}`, `weights/reference_data_{poseconv3d_tier3_relabel_v1,poseconv3d_dt3_relabel_v1,stgcn_relabel_v1}.pt`, `results/train_sim/exp_relabel_v1/{t1,t2,t3}_s1.{pth,pt}`

@@ -2,13 +2,13 @@
 src/stage2b_staircase.py
 
 Component 4: Stage 2b Biomechanical Action Recognition & Anomaly Gating Engine (TensorRT Accelerated).
-Executes the Production Champion 2 Staircase Cascade:
-  Tier 1: PoseConv3D Tier 3 (598k params, 3D CNN) -> Gating [0.20, 0.99]
-  Tier 2: PoseConv3D Distilled T3 (598k params, Relational KD) -> Gating [0.35, 0.95] (Zero-Copy Heatmap Reuse)
-  Tier 3: ST-GCN Baseline (3.01M params, 2D Graph CNN + RMD Manifold Gating, tau=0.55)
+Default baseline (`relabel_v1`): 3-model output-blend on frame-exact relabeled real data:
+  Tier 1: PoseConv3D Tier 3 (`pc3d_tier3_relabel_v1`, 598k params, 3D CNN)
+  Tier 2: PoseConv3D Distilled T3 (`pc3d_dt3_relabel_v1`, 598k params, Relational KD, Zero-Copy Heatmap Reuse)
+  Tier 3: ST-GCN (`stgcn_relabel_v1`, 3.01M params, 2D Graph CNN)
 
+Legacy staircase cascade (`live`, `sim`) and `sim3` sets remain supported via `tier*_key` / `blend=False`.
 All backbones run natively via NVIDIA TensorRT engines compiled from universal .onnx blueprints.
-Performance: 1.0000 F1 (33/33 TP, 0 FP, 0 FN).
 Strict GPU enforcement (No CPU fallback).
 """
 
@@ -69,7 +69,7 @@ def rasterize_heatmap_from_coords(
     # Ensure shape (T, 17, 2)
     if clip.dim() == 5:  # (1, 2, T, V, 1)
         clip = clip[0, :2, :, :, 0].permute(1, 2, 0)
-    elif clip.dim() == 4 and clip.shape[0] == 3:  # (3, T, V, M)
+    elif clip.dim() == 4 and clip.shape[0] in (2, 3):  # (2|3, T, V, M)
         clip = clip[:2, :, :, 0].permute(1, 2, 0)
     elif clip.dim() == 4 and clip.shape[1] == 2:  # (1, 2, T, V, M)
         clip = clip[0, :2, :, :, 0].permute(1, 2, 0)
@@ -172,17 +172,17 @@ class Stage2bStaircaseEngine:
 
     def __init__(
         self,
-        tier1_key: str = "pc3d_tier3",
-        tier2_key: str = "pc3d_dt3",
-        tier3_key: str = "stgcn",
-        p_low1: float = 0.20,
-        p_high1: float = 0.99,
-        p_low2: float = 0.35,
-        p_high2: float = 0.95,
-        tau3: float = 0.55,
+        tier1_key: str = "pc3d_tier3_relabel_v1",
+        tier2_key: str = "pc3d_dt3_relabel_v1",
+        tier3_key: str = "stgcn_relabel_v1",
+        p_low1: float = -1.0,
+        p_high1: float = 2.0,
+        p_low2: float = -1.0,
+        p_high2: float = 2.0,
+        tau3: float = 0.5,
         device: Optional[torch.device] = None,
         backend: str = "tensorrt",
-        blend: bool = False,
+        blend: bool = True,
     ):
         self.backend = backend.lower()
         self.blend = blend  # the verdict uses the mean of all three tier scores; set p bounds so no tier exits early
@@ -266,6 +266,21 @@ class Stage2bStaircaseEngine:
                     "engine": os.path.join(weights_dir, f"stgcn_sim3_{m}.engine"),
                     "input_name": "coords",
                 } for m in ("old", "fixed", "mix")},
+                "pc3d_tier3_relabel_v1": {
+                    "onnx": os.path.join(weights_dir, "poseconv3d_tier3_relabel_v1.onnx"),
+                    "engine": os.path.join(weights_dir, "poseconv3d_tier3_relabel_v1.engine"),
+                    "input_name": "heatmap",
+                },
+                "pc3d_dt3_relabel_v1": {
+                    "onnx": os.path.join(weights_dir, "poseconv3d_dt3_relabel_v1.onnx"),
+                    "engine": os.path.join(weights_dir, "poseconv3d_dt3_relabel_v1.engine"),
+                    "input_name": "heatmap",
+                },
+                "stgcn_relabel_v1": {
+                    "onnx": os.path.join(weights_dir, "stgcn_relabel_v1.onnx"),
+                    "engine": os.path.join(weights_dir, "stgcn_relabel_v1.engine"),
+                    "input_name": "coords",
+                },
             }
 
             # Auto-compile engines if missing
@@ -291,20 +306,29 @@ class Stage2bStaircaseEngine:
                     "inv_Sigma_0": pt_meta["inv_Sigma_0"],
                     "inv_Sigma_c": pt_meta["inv_Sigma_c"],
                     "tau": pt_meta["tau"],
+                    "score_mode": pt_meta.get("score_mode", "rmd"),
+                    "logit_mean": float(pt_meta.get("logit_mean", 0.0)),
+                    "logit_std": float(pt_meta.get("logit_std", 1.0)),
                     "requires_heatmap": pt_meta["requires_heatmap"],
                 }
 
             print("           -> All 3 Cascade Tiers Loaded & Locked in TensorRT.")
 
-    def _eval_model(self, model_key: str, tensor_input: torch.Tensor) -> float:
+    def _eval_margins(self, model_key: str, tensor_input: torch.Tensor) -> torch.Tensor:
+        """Returns 1D tensor of per-clip score margins (score - tau) for the given model."""
         item = self.models[model_key]
         with torch.no_grad():
-            _, feats = item["model"](tensor_input, return_features=True)
-            sc, _, _ = compute_relative_mahalanobis_distance(
-                feats, item["mu_0"], item["mu_c"], item["inv_Sigma_0"], item["inv_Sigma_c"]
-            )
-            prob = torch.sigmoid(sc - item["tau"]).item()
-        return prob
+            logits, feats = item["model"](tensor_input, return_features=True)
+            if item.get("score_mode") == "logit":
+                sc = (logits.float().reshape(-1) - item["logit_mean"]) / item["logit_std"]
+            else:
+                sc, _, _ = compute_relative_mahalanobis_distance(
+                    feats, item["mu_0"], item["mu_c"], item["inv_Sigma_0"], item["inv_Sigma_c"]
+                )
+            return sc - item["tau"]
+
+    def _eval_model(self, model_key: str, tensor_input: torch.Tensor) -> float:
+        return torch.sigmoid(self._eval_margins(model_key, tensor_input)).item()
 
     def evaluate_clip(
         self,
@@ -346,7 +370,8 @@ class Stage2bStaircaseEngine:
         # Step 2: Evaluate Tier 1 (PoseConv3D Tier 3, 598k)
         t_t1 = time.perf_counter()
         inp1 = heatmap if item1["requires_heatmap"] else coords_dev
-        p1 = self._eval_model(self.tier1_key, inp1)
+        s1 = self._eval_margins(self.tier1_key, inp1)
+        p1 = torch.sigmoid(s1).item()
         latencies["tier1_fwd_ms"] = (time.perf_counter() - t_t1) * 1000.0
 
         if p1 < self.p_low1:
@@ -381,7 +406,8 @@ class Stage2bStaircaseEngine:
         # Step 3: Escalate to Tier 2 (PoseConv3D Distilled T3, 598k) - Zero-Copy Heatmap Reuse
         t_t2 = time.perf_counter()
         inp2 = heatmap if item2["requires_heatmap"] else coords_dev
-        p2 = self._eval_model(self.tier2_key, inp2)
+        s2 = self._eval_margins(self.tier2_key, inp2)
+        p2 = torch.sigmoid(s2).item()
         latencies["tier2_fwd_ms"] = (time.perf_counter() - t_t2) * 1000.0
         reused2 = bool(item1["requires_heatmap"] and item2["requires_heatmap"])
 
@@ -417,11 +443,10 @@ class Stage2bStaircaseEngine:
         # Step 4: Escalate to Tier 3 (ST-GCN Baseline, 3.01M)
         t_t3 = time.perf_counter()
         inp3 = heatmap if item3["requires_heatmap"] else coords_dev
-        p3 = self._eval_model(self.tier3_key, inp3)
+        s3 = self._eval_margins(self.tier3_key, inp3)
+        p3 = torch.sigmoid((s1 + s2 + s3) / 3.0).item() if self.blend else torch.sigmoid(s3).item()
         latencies["tier3_fwd_ms"] = (time.perf_counter() - t_t3) * 1000.0
 
-        if self.blend:
-            p3 = blend_probs((p1, p2, p3))
         is_threat = (p3 >= self.tau3)
         return {
             "verdict": 1 if is_threat else 0,
@@ -438,8 +463,6 @@ class Stage2bStaircaseEngine:
         }
 
     def evaluate_video(self, coords_batch: torch.Tensor, heatmaps_batch: Optional[torch.Tensor] = None) -> Dict:
-        if self.blend:
-            raise NotImplementedError("evaluate_video has no blend mode; use evaluate_clip")
         """
         Runs progressive staircase cascade on a full video represented by a batch of sliding clips.
         Uses sequence-level temporal max-pooling across clips to prevent early exit on pre-attack walking frames.
@@ -470,88 +493,78 @@ class Stage2bStaircaseEngine:
         # 2. Tier 1 Forward (PoseConv3D Tier 3, 598k)
         t_t1_0 = time.perf_counter()
         inp1 = heatmaps_batch if item1["requires_heatmap"] else coords_batch
-        with torch.no_grad():
-            _, feats1 = item1["model"](inp1, return_features=True)
-            sc1, _, _ = compute_relative_mahalanobis_distance(
-                feats1, item1["mu_0"], item1["mu_c"], item1["inv_Sigma_0"], item1["inv_Sigma_c"]
-            )
-            p1_max = torch.sigmoid(sc1 - item1["tau"]).max().item()
+        s1 = self._eval_margins(self.tier1_key, inp1)
+        p1_max = torch.sigmoid(s1).max().item()
         latencies["tier1_fwd_ms"] = (time.perf_counter() - t_t1_0) * 1000.0
 
-        if p1_max < self.p_low1:
-            return {
-                "verdict": 0,
-                "resolved_tier": 1,
-                "confidence": p1_max,
-                "p1_max": p1_max,
-                "p2_max": None,
-                "p3_max": None,
-                "decision_reason": f"Tier 1 Discard (p1_max={p1_max:.4f} < {self.p_low1:.2f})",
-                "heatmap_reused": False,
-                "total_video_ms": (time.perf_counter() - t0) * 1000.0,
-                "step_latencies": latencies
-            }
-        elif p1_max >= self.p_high1:
-            return {
-                "verdict": 1,
-                "resolved_tier": 1,
-                "confidence": p1_max,
-                "p1_max": p1_max,
-                "p2_max": None,
-                "p3_max": None,
-                "decision_reason": f"Tier 1 Alarm (p1_max={p1_max:.4f} >= {self.p_high1:.2f})",
-                "heatmap_reused": False,
-                "total_video_ms": (time.perf_counter() - t0) * 1000.0,
-                "step_latencies": latencies
-            }
+        if not self.blend:
+            if p1_max < self.p_low1:
+                return {
+                    "verdict": 0,
+                    "resolved_tier": 1,
+                    "confidence": p1_max,
+                    "p1_max": p1_max,
+                    "p2_max": None,
+                    "p3_max": None,
+                    "decision_reason": f"Tier 1 Discard (p1_max={p1_max:.4f} < {self.p_low1:.2f})",
+                    "heatmap_reused": False,
+                    "total_video_ms": (time.perf_counter() - t0) * 1000.0,
+                    "step_latencies": latencies
+                }
+            elif p1_max >= self.p_high1:
+                return {
+                    "verdict": 1,
+                    "resolved_tier": 1,
+                    "confidence": p1_max,
+                    "p1_max": p1_max,
+                    "p2_max": None,
+                    "p3_max": None,
+                    "decision_reason": f"Tier 1 Alarm (p1_max={p1_max:.4f} >= {self.p_high1:.2f})",
+                    "heatmap_reused": False,
+                    "total_video_ms": (time.perf_counter() - t0) * 1000.0,
+                    "step_latencies": latencies
+                }
 
         # 3. Escalate to Tier 2 (PoseConv3D Distilled T3, 598k) - Zero-Copy Heatmap Reuse
         t_t2_0 = time.perf_counter()
         inp2 = heatmaps_batch if item2["requires_heatmap"] else coords_batch
-        with torch.no_grad():
-            _, feats2 = item2["model"](inp2, return_features=True)
-            sc2, _, _ = compute_relative_mahalanobis_distance(
-                feats2, item2["mu_0"], item2["mu_c"], item2["inv_Sigma_0"], item2["inv_Sigma_c"]
-            )
-            p2_max = torch.sigmoid(sc2 - item2["tau"]).max().item()
+        s2 = self._eval_margins(self.tier2_key, inp2)
+        p2_max = torch.sigmoid(s2).max().item()
         latencies["tier2_fwd_ms"] = (time.perf_counter() - t_t2_0) * 1000.0
 
-        if p2_max < self.p_low2:
-            return {
-                "verdict": 0,
-                "resolved_tier": 2,
-                "confidence": p2_max,
-                "p1_max": p1_max,
-                "p2_max": p2_max,
-                "p3_max": None,
-                "decision_reason": f"Tier 2 Discard (p2_max={p2_max:.4f} < {self.p_low2:.2f})",
-                "heatmap_reused": bool(item1["requires_heatmap"] and item2["requires_heatmap"]),
-                "total_video_ms": (time.perf_counter() - t0) * 1000.0,
-                "step_latencies": latencies
-            }
-        elif p2_max >= self.p_high2:
-            return {
-                "verdict": 1,
-                "resolved_tier": 2,
-                "confidence": p2_max,
-                "p1_max": p1_max,
-                "p2_max": p2_max,
-                "p3_max": None,
-                "decision_reason": f"Tier 2 Alarm (p2_max={p2_max:.4f} >= {self.p_high2:.2f})",
-                "heatmap_reused": bool(item1["requires_heatmap"] and item2["requires_heatmap"]),
-                "total_video_ms": (time.perf_counter() - t0) * 1000.0,
-                "step_latencies": latencies
-            }
+        if not self.blend:
+            if p2_max < self.p_low2:
+                return {
+                    "verdict": 0,
+                    "resolved_tier": 2,
+                    "confidence": p2_max,
+                    "p1_max": p1_max,
+                    "p2_max": p2_max,
+                    "p3_max": None,
+                    "decision_reason": f"Tier 2 Discard (p2_max={p2_max:.4f} < {self.p_low2:.2f})",
+                    "heatmap_reused": bool(item1["requires_heatmap"] and item2["requires_heatmap"]),
+                    "total_video_ms": (time.perf_counter() - t0) * 1000.0,
+                    "step_latencies": latencies
+                }
+            elif p2_max >= self.p_high2:
+                return {
+                    "verdict": 1,
+                    "resolved_tier": 2,
+                    "confidence": p2_max,
+                    "p1_max": p1_max,
+                    "p2_max": p2_max,
+                    "p3_max": None,
+                    "decision_reason": f"Tier 2 Alarm (p2_max={p2_max:.4f} >= {self.p_high2:.2f})",
+                    "heatmap_reused": bool(item1["requires_heatmap"] and item2["requires_heatmap"]),
+                    "total_video_ms": (time.perf_counter() - t0) * 1000.0,
+                    "step_latencies": latencies
+                }
 
         # 4. Escalate to Tier 3 (ST-GCN Baseline, 3.01M)
         t_t3_0 = time.perf_counter()
         inp3 = heatmaps_batch if item3["requires_heatmap"] else coords_batch
-        with torch.no_grad():
-            _, feats3 = item3["model"](inp3, return_features=True)
-            sc3, _, _ = compute_relative_mahalanobis_distance(
-                feats3, item3["mu_0"], item3["mu_c"], item3["inv_Sigma_0"], item3["inv_Sigma_c"]
-            )
-            p3_max = torch.sigmoid(sc3 - item3["tau"]).max().item()
+        s3 = self._eval_margins(self.tier3_key, inp3)
+        p3_max = torch.sigmoid((s1 + s2 + s3) / 3.0).max().item() if self.blend else torch.sigmoid(s3).max().item()
         latencies["tier3_fwd_ms"] = (time.perf_counter() - t_t3_0) * 1000.0
 
         verdict = 1 if p3_max >= self.tau3 else 0
