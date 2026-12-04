@@ -527,7 +527,8 @@ class DebugHierarchicalPipeline(ProductionHierarchicalPipeline):
             f"catchup_lag={self.catchup_lag} "
             f"weapon_hold=3.0s alert_hold=5.0s | T1={eng.tier1_key} [{eng.p_low1:.2f},{eng.p_high1:.2f}] "
             f"T2={eng.tier2_key} [{eng.p_low2:.2f},{eng.p_high2:.2f}] T3={eng.tier3_key} tau={eng.tau3:.2f} | "
-            f"static_filter={'on' if self.static_filter else 'off'} (min_move={self.weapon_gate.min_move:.2f} diag) "
+            f"static_filter={'on' if self.static_filter else 'off'} (min_move={self.weapon_gate.min_move:.2f} "
+            f"max_move={self.weapon_gate.max_move:.1f} arm_hits={self.weapon_gate.arm_hits}) "
             f"hand_gate={'on' if self.hand_gate else 'off'} (max_dist={self.hand_max_dist:.2f} torso) | "
             f"probe={'on' if self._dbg_probe else 'off'} near_miss={'on' if self._dbg_near_miss else 'off'} "
             f"save_frames={'on' if T.save_frames else 'off'}",
@@ -657,9 +658,12 @@ class DebugHierarchicalPipeline(ProductionHierarchicalPipeline):
                         if not gate_ok:
                             gated = True
                             T.counters["s1_gated_" + gate_verdict] += 1
-                            why = ("box has not moved for several scans -> static object, false alarm"
-                                   if gate_verdict == "static" else
-                                   "first sighting, waiting for a moving second detection before arming")
+                            if gate_verdict == "static":
+                                why = "box has not moved for several scans -> static object, false alarm"
+                            elif gate_verdict == "unconfirmed":
+                                why = "unconfirmed track, waiting for a 3rd detection before arming"
+                            else:
+                                why = "first sighting, waiting for a confirming detection before arming"
                             T.event("S1_GATED", f"f{frame_idx} conf={top:.3f} box={_fmt_box(det_res['best_box'])} "
                                                 f"-> {gate_verdict.upper()}: {why} (Stage 2 not armed/extended)",
                                     console=(gate_verdict == "static" and self._dbg_prev_gate != "static"),

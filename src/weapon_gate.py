@@ -6,16 +6,20 @@ Weapon plausibility gates between Stage 1 and Stage 2.
    scan after scan (an object on a table, a rod on the floor, a printed picture) is treated
    as a false alarm: it never arms Stage 2 and never extends an active window.
 
-   Verdicts for each Stage 1 detection, comparing it with the previous detection:
-     "first"  - no previous detection within max_gap_s. Not enough evidence yet:
-                does not arm an idle pipeline (extends an already active window).
-     "moving" - box centre moved >= min_move * box diagonal. Arms / extends Stage 2.
-     "still"  - small move, but not yet static for static_hits detections. Extends only.
-     "static" - the last static_hits detections all stayed within min_move of each other.
-                Ignored: no arming, no extension.
+   Detections are matched to lightweight active tracks within max_move * time_scale box
+   diagonals (so unrelated distant flickers or alternating static objects start separate
+   tracks instead of disturbing an existing track or counting as motion).
+
+   Verdicts for each Stage 1 detection on its matched track:
+     "first"       - first detection on a new track (or after max_gap_s). Extends only.
+     "unconfirmed" - moved >= min_move, but track has < arm_hits (default 3). Extends only.
+     "moving"      - moved >= min_move and track has >= arm_hits. Arms / extends Stage 2.
+     "still"       - small move (< min_move from previous & static anchor), < static_hits. Extends only.
+     "static"      - last static_hits detections on this track all stayed within min_move
+                     of the static anchor. Ignored: no arming, no extension.
 
    Stage 2 always analyzes the 50 frames *before* the arming moment, so waiting for the
-   second (moving) detection costs no motion history.
+   confirming (moving) detection costs no motion history.
 
 2. weapon_in_hand (Stage 2 -> per clip)
    The weapon must be held. For every Stage 1 detection that falls inside the clip, the
@@ -44,44 +48,75 @@ def _centre_and_diag(box: Sequence[float]) -> Tuple[np.ndarray, float]:
 
 
 class WeaponMotionGate:
-    """Thread-safe history of Stage 1 detections + static-object classification."""
+    """Thread-safe per-track history of Stage 1 detections + static-object classification."""
 
     def __init__(
         self,
         min_move: float = 0.15,
+        max_move: float = 6.0,
+        arm_hits: int = 3,
         static_hits: int = 3,
         max_gap_s: float = 1.5,
         history_len: int = 64,
     ):
         self.min_move = float(min_move)
+        self.max_move = float(max_move)
+        self.arm_hits = max(2, int(arm_hits))
         self.static_hits = max(2, int(static_hits))
         self.max_gap_s = float(max_gap_s)
         self._hist: Deque[Tuple[int, float, List[float], str]] = deque(maxlen=history_len)
+        self._tracks: List[dict] = []
+        self._next_track_id = 1
         self._lock = threading.Lock()
 
     def classify(self, frame_idx: int, t: float, box: Sequence[float]) -> Tuple[str, Optional[float]]:
-        """Classifies a new detection and records it. Returns (verdict, move vs previous in box diagonals)."""
+        """Classifies a new detection against active tracks and records it."""
         box = [float(v) for v in box[:4]]
         c, diag = _centre_and_diag(box)
+        t = float(t)
         with self._lock:
-            prev = self._hist[-1] if self._hist else None
-            if prev is None or (t - prev[1]) > self.max_gap_s:
+            self._tracks = [tr for tr in self._tracks if 0.0 <= (t - tr["last_t"]) <= self.max_gap_s]
+
+            best_tr = None
+            best_dist = float("inf")
+            for tr in self._tracks:
+                dist = float(np.linalg.norm(c - tr["last_c"]))
+                dt_scale = min(2.0, max(1.0, (t - tr["last_t"]) / 0.3333))
+                norm_jump = dist / max(diag, tr["last_diag"])
+                if norm_jump <= self.max_move * dt_scale and dist < best_dist:
+                    best_dist = dist
+                    best_tr = tr
+
+            if best_tr is None:
+                self._tracks.append({
+                    "id": self._next_track_id,
+                    "last_box": box,
+                    "last_c": c,
+                    "last_diag": diag,
+                    "last_t": t,
+                    "hits": 1,
+                    "static_run": 1,
+                    "static_anchor": c,
+                })
+                self._next_track_id += 1
                 verdict, move = "first", None
             else:
-                move = float(np.linalg.norm(c - _centre_and_diag(prev[2])[0]) / diag)
-                if move >= self.min_move:
-                    verdict = "moving"
+                move = float(np.linalg.norm(c - best_tr["last_c"]) / diag)
+                anchor_move = float(np.linalg.norm(c - best_tr["static_anchor"]) / diag)
+                best_tr["hits"] += 1
+                if move < self.min_move and anchor_move < self.min_move:
+                    best_tr["static_run"] += 1
+                    verdict = "static" if best_tr["static_run"] >= self.static_hits else "still"
                 else:
-                    run = list(self._hist)[-(self.static_hits - 1):]
-                    times = [h[1] for h in run] + [t]
-                    contiguous = len(run) == self.static_hits - 1 and all(
-                        (b - a) <= self.max_gap_s for a, b in zip(times, times[1:])
-                    )
-                    stationary = contiguous and all(
-                        np.linalg.norm(c - _centre_and_diag(h[2])[0]) / diag < self.min_move for h in run
-                    )
-                    verdict = "static" if stationary else "still"
-            self._hist.append((int(frame_idx), float(t), box, verdict))
+                    best_tr["static_run"] = 1
+                    best_tr["static_anchor"] = c
+                    verdict = "moving" if best_tr["hits"] >= self.arm_hits else "unconfirmed"
+                best_tr["last_box"] = box
+                best_tr["last_c"] = c
+                best_tr["last_diag"] = diag
+                best_tr["last_t"] = t
+
+            self._hist.append((int(frame_idx), t, box, verdict))
         return verdict, move
 
     def detections_between(self, first_idx: int, last_idx: int) -> List[Tuple[int, List[float], str]]:
@@ -100,6 +135,8 @@ class WeaponMotionGate:
     def reset(self):
         with self._lock:
             self._hist.clear()
+            self._tracks.clear()
+            self._next_track_id = 1
 
 
 def _point_to_box(p: np.ndarray, box: Sequence[float]) -> float:

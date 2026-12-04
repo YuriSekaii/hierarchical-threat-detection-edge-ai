@@ -88,3 +88,21 @@ The debug tracer drew `self.last_weapon_bbox` on every frame. That is the newest
 ## 6. Known trade-off
 
 A person who holds a knife completely still for about 1 s stops extending the Stage 2 window. Stage 2 re-arms as soon as the knife moves again, and it analyzes the 50 frames before re-arming.
+
+---
+
+## 7. Follow-up: Per-Track Matching, `max_move=6.0`, and `arm_hits=3` (2026-12-04)
+
+**Why:** In the full TensorRT E2E benchmark, the flat 2-hit `WeaponMotionGate` (`first` -> `moving`) had two weaknesses:
+1. Two isolated Stage 1 flickers within 1.5 s (e.g., on `052_wallet_strike` and `054_pen_strike`) armed Stage 2 for 3 s and caused 3 false-alarm episodes (`27` clips) on `test_confuser`.
+2. Comparing each box blindly to the previous box meant an unrelated distant flicker (`> 6` box diagonals away) or two alternating static objects broke `"static"` streaks and counted as `"moving"`.
+
+**What changed (`src/weapon_gate.py`, `src/inference_production_pipeline.py`, `src/debug_stage2_tracer.py`):**
+- Lightweight per-track matching inside `WeaponMotionGate`: each detection matches the nearest active track within `max_move * dt_scale` box diagonals (`max_move=6.0`, `dt_scale = clamp(dt / 0.3333, 1.0, 2.0)`); otherwise it starts a new track (`"first"`).
+- `static_run` and `static_anchor` are tracked per object, so unrelated or alternating static objects never disturb each other's `"static"` streak.
+- Arming from idle now requires `arm_hits=3` detections on the same track (`"unconfirmed"` extends an already open window, like `"first"` and `"still"`, but does not arm from idle).
+
+**Verification (`scripts/bench_full_pipeline_e2e.py` `--selftest` + `--dry-run --backend tensorrt` + full TRT E2E):**
+- `test_confuser` (10 takes, 12,583 frames): Stage 1 false hits blocked before Stage 2a rose from `16/22` to **`22/22` (100%)**; Stage 2a clips dropped from `45` to **`0`**; false-alarm episodes dropped from `3` (`27` clips) to **`0` (`0/10` takes)**.
+- Real knife event catch stayed identical: **`140/142` (`98.6%`)** on `test14` and **`40/42` (`95.2%`)** on `test31`.
+- `042_put_down_table`: Stage 1 discards rose `19 -> 34`, Stage 2a clips dropped `244 -> 197`, `0` alarms.

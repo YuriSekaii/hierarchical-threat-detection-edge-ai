@@ -103,5 +103,28 @@ How does the complete production pipeline perform end-to-end from raw video (`19
 ## 6. Files
 
 - Benchmark script: `scripts/bench_full_pipeline_e2e.py`
-- Benchmark JSON output: `results/e2e_benchmark/e2e_relabel_v1_trt.json`
+- Benchmark JSON output: `results/e2e_benchmark/e2e_relabel_v1_trt.json`, `results/e2e_benchmark/e2e_relabel_v1_trt_trackgate.json`
 - This report: `reports/MODIFICATION_REPORT_E2E_PIPELINE_BENCHMARK.md`
+
+---
+
+## 7. Before vs. After: Per-Track 3-Hit `WeaponMotionGate` (`max_move=6.0`, `arm_hits=3`)
+
+```powershell
+.venv\Scripts\python.exe scripts/bench_full_pipeline_e2e.py --selftest
+.venv\Scripts\python.exe src/inference_production_pipeline.py --dry-run --backend tensorrt
+.venv\Scripts\python.exe -u scripts/bench_full_pipeline_e2e.py --device cuda:0 --backend tensorrt --out results/e2e_benchmark/e2e_relabel_v1_trt_trackgate.json
+```
+
+| Split | Gate Version | S1 Dets | Discarded Before 2a (`static / first / still / unconf`) | Armed Ep | Clips -> 2a | Ev Caught (`Δ=30`) | FD Clips / Ep (`FA/min`) |
+|---|---|---:|---|---:|---:|---|---:|
+| `test14` (all) | Flat 2-hit (`v1`) | 988 | 45 (`5 / 32 / 8 / —`) | 21 | 1,533 | 140/142 (98.6%) | 37 / 9 (0.96) |
+| `test14` (all) | **Track 3-hit (`v2`)** | 988 | **60** (`6 / 33 / 4 / 17`) | 20 | 1,498 | **140/142 (98.6%)** | 36 / 10 (1.07) |
+| `test31` | Flat 2-hit (`v1`) | 476 | 14 (`12 / 1 / 1 / —`) | 1 | 648 | 40/42 (95.2%) | 12 / 3 (1.56) |
+| `test31` | **Track 3-hit (`v2`)** | 476 | 12 (`10 / 1 / 1 / 0`) | 1 | 648 | **40/42 (95.2%)** | 12 / 3 (1.56) |
+| `test_confuser` | Flat 2-hit (`v1`) | 22 | 16 (`0 / 16 / 0 / —`) | 4 | 45 | — | 27 / 3 (0.43, 8/10 clean) |
+| `test_confuser` | **Track 3-hit (`v2`)** | 22 | **22** (`0 / 17 / 0 / 5`) | **0** | **0** | — | **0 / 0 (0.00, 10/10 clean)** |
+| `042_put_down_table` *(sep.)* | Flat 2-hit (`v1`) | 114 | 19 (`6 / 13 / 0 / —`) | 11 | 244 | — | 0 / 0 (0.00) |
+| `042_put_down_table` *(sep.)* | **Track 3-hit (`v2`)** | 114 | **34** (`6 / 15 / 0 / 13`) | **9** | **197** | — | **0 / 0 (0.00)** |
+
+- **Takeaway:** Upgrading to per-track 3-hit arming with `max_move=6.0` eliminated **all 3** `test_confuser` false-alarm episodes (`27 -> 0` FD clips, `45 -> 0` Stage 2a clips, `10/10` clean takes) with **zero loss** in real knife attack event catch (`140/142` on `test14`, `40/42` on `test31`). Note: `test14` had 1 less armed episode (`21 -> 20`) which split 1 existing `027` FD window into 2 smaller episodes (`FD clips 37 -> 36`, `ep 9 -> 10`).

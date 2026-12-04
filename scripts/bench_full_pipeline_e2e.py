@@ -64,7 +64,7 @@ def gate_weapon_detection(
     verdict, move = gate.classify(frame_idx, t, box)
     if verdict == "moving":
         return verdict, move, True
-    if verdict in ("still", "first"):
+    if verdict in ("still", "first", "unconfirmed"):
         return verdict, move, (not was_inactive)
     return verdict, move, False
 
@@ -130,9 +130,11 @@ def replay_video_e2e(
     has_knife: bool,
     offline_kpts: Optional[np.ndarray] = None,
     fps: float = FPS,
+    arm_hits: int = 3,
+    max_move: float = 6.0,
 ) -> Dict[str, Any]:
     """Deterministically replays one raw video through the full production pipeline."""
-    gate = WeaponMotionGate(min_move=0.15, static_hits=3, max_gap_s=1.5)
+    gate = WeaponMotionGate(min_move=0.15, max_move=max_move, arm_hits=arm_hits, static_hits=3, max_gap_s=1.5)
     _reset_tracker_state(stage2a)
 
     cap = cv2.VideoCapture(video_path)
@@ -325,6 +327,7 @@ def score_take_e2e(
         "static": sum(1 for d in discarded_s1 if d["verdict"] == "static"),
         "first_idle": sum(1 for d in discarded_s1 if d["verdict"] == "first"),
         "still_idle": sum(1 for d in discarded_s1 if d["verdict"] == "still"),
+        "unconfirmed_idle": sum(1 for d in discarded_s1 if d["verdict"] == "unconfirmed"),
     }
     if has_knife:
         s1_fp_disc = sum(1 for d in discarded_s1 if d["fp_attr"] in ("no_person", "far_from_hand"))
@@ -504,7 +507,7 @@ def aggregate_scores(take_scores: List[Dict[str, Any]], latencies: List[Dict[str
 
     agg["s1_disc_verdict"] = {
         k: sum(s["s1_disc_verdict"][k] for s in take_scores)
-        for k in ("static", "first_idle", "still_idle")
+        for k in ("static", "first_idle", "still_idle", "unconfirmed_idle")
     }
     agg["miss_causes"] = {
         k: sum(s["miss_causes"][k] for s in take_scores)
@@ -546,16 +549,35 @@ def aggregate_scores(take_scores: List[Dict[str, Any]], latencies: List[Dict[str
 
 
 def run_selftest() -> None:
-    # 1. Static gate checks
-    g = WeaponMotionGate(min_move=0.15, static_hits=3, max_gap_s=1.5)
-    box0 = [100, 100, 150, 150]
-    box_same = [101, 101, 151, 151]
-    box_move = [200, 200, 250, 250]
-    assert gate_weapon_detection(g, 0, 0.0, box0, True) == ("first", None, False)
-    assert gate_weapon_detection(g, 10, 0.33, box_same, True)[0::2] == ("still", False)
-    assert gate_weapon_detection(g, 20, 0.66, box_same, True)[0::2] == ("static", False)
-    assert gate_weapon_detection(g, 30, 1.0, box_move, True)[0::2] == ("moving", True)
-    assert gate_weapon_detection(g, 40, 1.33, box_move, False)[0::2] == ("still", True)
+    # 1a. 3-hit arming & active extension
+    g = WeaponMotionGate(min_move=0.15, max_move=6.0, arm_hits=3, static_hits=3, max_gap_s=1.5)
+    b0 = [100, 100, 150, 150]
+    b1 = [130, 100, 180, 150]
+    b2 = [165, 100, 215, 150]
+    b_same = [166, 101, 216, 151]
+    assert gate_weapon_detection(g, 0, 0.0, b0, True) == ("first", None, False)
+    assert gate_weapon_detection(g, 10, 0.33, b1, True)[0::2] == ("unconfirmed", False)
+    assert gate_weapon_detection(g, 20, 0.66, b2, True)[0::2] == ("moving", True)
+    assert gate_weapon_detection(g, 30, 1.0, b_same, False)[0::2] == ("still", True)
+    assert gate_weapon_detection(g, 40, 1.33, b_same, False)[0::2] == ("static", False)
+
+    # 1b. Static -> moving transition once track has >= 3 hits
+    g2 = WeaponMotionGate(min_move=0.15, max_move=6.0, arm_hits=3, static_hits=3, max_gap_s=1.5)
+    assert gate_weapon_detection(g2, 0, 0.0, b0, True) == ("first", None, False)
+    assert gate_weapon_detection(g2, 10, 0.33, [101, 101, 151, 151], True)[0::2] == ("still", False)
+    assert gate_weapon_detection(g2, 20, 0.66, [101, 101, 151, 151], True)[0::2] == ("static", False)
+    assert gate_weapon_detection(g2, 30, 1.0, b1, True)[0::2] == ("moving", True)
+
+    # 1c. Distant unrelated flicker (> max_move) starts new track and never breaks static streak
+    g3 = WeaponMotionGate(min_move=0.15, max_move=6.0, arm_hits=3, static_hits=3, max_gap_s=1.5)
+    left = [100, 100, 150, 150]
+    right = [1500, 800, 1550, 850]
+    assert gate_weapon_detection(g3, 0, 0.0, left, True)[0::2] == ("first", False)
+    assert gate_weapon_detection(g3, 10, 0.33, right, True)[0::2] == ("first", False)
+    assert gate_weapon_detection(g3, 20, 0.66, left, True)[0::2] == ("still", False)
+    assert gate_weapon_detection(g3, 30, 1.0, right, True)[0::2] == ("still", False)
+    assert gate_weapon_detection(g3, 40, 1.33, left, True)[0::2] == ("static", False)
+    assert gate_weapon_detection(g3, 50, 1.66, right, True)[0::2] == ("static", False)
 
     # 2. Hand gate checks
     k_valid = np.zeros((17, 2), dtype=np.float32)
@@ -631,7 +653,7 @@ def load_intervals_by_clip(path: str = INTERVALS_CSV) -> Dict[str, List[Dict[str
     return by_clip
 
 
-def run_benchmark(device: str, backend: str, out_path: str) -> None:
+def run_benchmark(device: str, backend: str, out_path: str, arm_hits: int = 3, max_move: float = 6.0) -> None:
     manifest = load_manifest()
     by_clip = load_intervals_by_clip(INTERVALS_CSV)
 
@@ -655,7 +677,10 @@ def run_benchmark(device: str, backend: str, out_path: str) -> None:
         off_kpts = load_skeleton(entry) if entry.get("skeleton_path") else None
 
         t0 = time.perf_counter()
-        rec = replay_video_e2e(vpath, stage1, stage2a, stage2b, has_knife=has_knife, offline_kpts=off_kpts)
+        rec = replay_video_e2e(
+            vpath, stage1, stage2a, stage2b, has_knife=has_knife,
+            offline_kpts=off_kpts, arm_hits=arm_hits, max_move=max_move,
+        )
         dt = time.perf_counter() - t0
         events = by_clip.get(cid, [])
         sc30 = score_take_e2e(rec, events, has_knife=has_knife, near_tol=30)
@@ -720,6 +745,8 @@ def run_benchmark(device: str, backend: str, out_path: str) -> None:
             "stage1_conf": STAGE1_DEFAULT_CONF,
             "stage1_scan_fps": 3.0,
             "static_min_move": 0.15,
+            "static_max_move": max_move,
+            "arm_hits": arm_hits,
             "hand_max_dist": 0.5,
             "stage2_models": "relabel_v1",
             "window_len": W,
@@ -739,9 +766,11 @@ if __name__ == "__main__":
     parser.add_argument("--device", default="cuda:0")
     parser.add_argument("--backend", default="tensorrt", choices=["tensorrt", "pytorch"])
     parser.add_argument("--out", default=os.path.join(REPO_DIR, "results", "e2e_benchmark", "e2e_relabel_v1_trt.json"))
+    parser.add_argument("--arm-hits", type=int, default=3)
+    parser.add_argument("--max-move", type=float, default=6.0)
     args = parser.parse_args()
 
     if args.selftest:
         run_selftest()
     else:
-        run_benchmark(args.device, args.backend, args.out)
+        run_benchmark(args.device, args.backend, args.out, arm_hits=args.arm_hits, max_move=args.max_move)

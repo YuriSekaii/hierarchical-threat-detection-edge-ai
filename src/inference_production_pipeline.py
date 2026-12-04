@@ -376,15 +376,15 @@ class ProductionHierarchicalPipeline:
     def _gate_weapon_detection(self, frame_idx: int, box, now: float, was_inactive: bool) -> Tuple[str, bool]:
         """
         Static-weapon filter. Returns (verdict, accepted). An accepted detection arms or extends
-        the Stage 2 window: 'moving' always, 'still'/'first' only while a window is already open.
-        'static' (same place for several scans) is a false alarm and is never accepted.
+        the Stage 2 window: 'moving' always, 'still'/'first'/'unconfirmed' only while a window is
+        already open. 'static' (same place for several scans) is a false alarm and is never accepted.
         """
         verdict, _ = self.weapon_gate.classify(frame_idx, now, box)
         if not self.static_filter:
             return verdict, True
         if verdict == "moving":
             return verdict, True
-        if verdict in ("still", "first"):
+        if verdict in ("still", "first", "unconfirmed"):
             return verdict, not was_inactive
         return verdict, False
 
