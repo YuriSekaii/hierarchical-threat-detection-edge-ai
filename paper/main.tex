@@ -198,8 +198,9 @@ Table~\ref{tab:datasets} summarizes all disk-verified datasets used across Stage
 \centering
 \caption{Disk-Verified Dataset Inventory and Split Roles}
 \label{tab:datasets}
-\footnotesize
-\setlength{\tabcolsep}{3.5pt}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\resizebox{\columnwidth}{!}{%
 \begin{tabular}{@{}lll@{}}
 \toprule
 \textbf{Dataset / Split} & \textbf{Volume \& Composition} & \textbf{Role} \\
@@ -216,7 +217,8 @@ Table~\ref{tab:datasets} summarizes all disk-verified datasets used across Stage
 \texttt{lab\_2026-10-31} (Take 002) & 3.62~min raw \texttt{.avi} (42 events) & S2 \texttt{test31} (held-out) \\
 \texttt{intervals.csv} (Total) & 358 real items: 853 events, 76 norm & Frame-exact S2 GT \\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}
 \end{table}
 
 \subsection{Multi-Hardware Benchmark Testbed}
@@ -224,7 +226,7 @@ We evaluate training, accuracy, and TensorRT execution across three real Ampere 
 \begin{itemize}
     \item \textbf{Lab Workstation:} Dual NVIDIA GeForce RTX~3090 (24~GB, \texttt{sm\_86}, 10,496 CUDA cores / 328 Tensor Cores), Windows~11, PyTorch 2.5.1+cu121, TensorRT 11.3.0.99. Used for training, accuracy parity, E2E raw-video replay, and a static \texttt{batch=10} compute-saturation proxy ($\approx 32.8$ Tensor Cores/image approximating Jetson Orin Nano).
     \item \textbf{Edge PC:} NVIDIA GeForce RTX~3050 (6~GB, \texttt{sm\_86}, 2,560 CUDA cores / 80 Tensor Cores), Windows~11, TensorRT 11.4.0.106. Benchmarked across 31 Stage~1 and Stage~2a engines under both normal \texttt{execute\_async\_v3} and \texttt{torch.cuda.CUDAGraph} replay.
-    \item \textbf{Embedded Edge Board:} NVIDIA Jetson AGX Orin Developer Kit (64~GB, \texttt{sm\_87}, 16~SMs, \texttt{MODE\_50W}, default clocks without \texttt{jetson\_clocks}), L4T R35.4.1, JetPack 5.1.2, TensorRT 8.5.2.2, CUDA 11.4. Benchmarked across all 34 engines (15 Stage~1, 16 Stage~2a, 3 Stage~2b) via \texttt{trtexec} with and without \texttt{--useCudaGraph}. For TensorRT 8.5.2 compatibility, \texttt{stgcn} was simplified to static $M=1$ via \texttt{onnxsim} ($0.000$ max diff vs.\ base ONNX).
+    \item \textbf{Embedded Edge Board:} NVIDIA Jetson AGX Orin Developer Kit (64~GB, \texttt{sm\_87}, 16~SMs, \texttt{MODE\_50W}, default clocks without \texttt{jetson\_clocks}), L4T R35.4.1, JetPack 5.1.2, TensorRT 8.5.2.2, CUDA 11.4. Benchmarked across all 34 engines (15 Stage~1, 16 Stage~2a, 3 Stage~2b) via \texttt{trtexec} with and without \texttt{-{}-useCudaGraph}. For TensorRT 8.5.2 compatibility, \texttt{stgcn} was simplified to static $M=1$ via \texttt{onnxsim} ($0.000$ max diff vs.\ base ONNX).
 \end{itemize}
 
 % =============================================================================
@@ -254,8 +256,9 @@ On the 1,437 visibility-split lab knives (925 clear, 209 blurred, 294 hidden, 9 
 \centering
 \caption{Stage 1 Detector Progression at $384\times 640$ (NMS $\text{IoU}=0.50$)}
 \label{tab:stage1_prog}
-\footnotesize
-\setlength{\tabcolsep}{2.8pt}
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\resizebox{\columnwidth}{!}{%
 \begin{tabular}{@{}lcccc@{}}
 \toprule
 \textbf{Stage 1 Model (@conf)} & \textbf{Lab Clear R} & \textbf{Lab Fast P} & \textbf{GTv2 P/R} & \textbf{Orig GT P/R/F1} \\
@@ -266,9 +269,11 @@ Shipped \texttt{26s} (@0.20/0.25) & 84.1\% & 91.1\% & 80.3 / 65.5 & 69.6 / 83.8 
 \texttt{kdgtclean} KD \texttt{26s} (@0.20) & \textbf{92.4\%} & \textbf{95.8\%} & 78.2 / \textbf{81.6} & 56.4 / \textbf{89.6} / 69.2 \\
 \textbf{\texttt{26n kd26x} FP16 (@0.22)*} & ---\textsuperscript{$\dagger$} & ---\textsuperscript{$\dagger$} & --- & \textbf{67.2} / 84.6 / \textbf{74.9} \\
 \bottomrule
-\multicolumn{5}{@{}l}{\scriptsize *Promoted baseline: 18 OOD FP (vs.\ 52 for \texttt{kdgtclean}), 1.80\% Phone~050 FA.}\\
-\multicolumn{5}{@{}l}{\scriptsize $\dagger$Raw Lab Holdout Knife Mean: \textbf{40.84\%} (highest tested vs.\ 37.19\% \texttt{kdgtclean}).}
-\end{tabular}
+\end{tabular}%
+}
+\vspace{2pt}
+\parbox{\columnwidth}{\scriptsize *Promoted baseline: 18 OOD FP (vs.\ 52 for \texttt{kdgtclean}), 1.80\% Phone~050 FA.\\
+$\dagger$Raw Lab Holdout Knife Mean: \textbf{40.84\%} (highest tested vs.\ 37.19\% \texttt{kdgtclean}).}
 \end{table}
 
 \subsection{Stage 2: Live-Camera Failure Analysis and Frame-Exact Relabeling}
@@ -288,7 +293,8 @@ Exporting seed-1 \texttt{relabel\_v1} to TensorRT FP16 (\texttt{normal\_q99} $= 
 \caption{Stage 2b Skeleton-Only Evaluation on Exact \texttt{[clear\_start, violent\_end]} Window Labels (Zero \texttt{GUARD} Dropping)}
 \label{tab:stage2_relabel}
 \footnotesize
-\setlength{\tabcolsep}{5pt}
+\setlength{\tabcolsep}{4pt}
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}llccccc@{}}
 \toprule
 \textbf{Model} & \textbf{Split} & \textbf{Win.\ AUC} & \textbf{\texttt{normal\_q99} P / R / F1} & \textbf{\texttt{q99} Ev Caught / FA} & \textbf{\texttt{best\_f1\_cal} F1} & \textbf{\texttt{preFP} / \texttt{postFP}} \\
@@ -310,9 +316,10 @@ Exporting seed-1 \texttt{relabel\_v1} to TensorRT FP16 (\texttt{normal\_q99} $= 
 \textbf{\texttt{relabel\_v1} \texttt{output\_blend} (3-seed)} & \textbf{\texttt{test\_confuser}} & \textbf{0.983} & \textbf{0.943 / 0.799 / 0.865} & \textbf{51.0/54, 6.3 FA} & \textbf{0.902} & 0.636 / 0.241 \\
 \textbf{\texttt{relabel\_v1} TRT FP16 (s1)*} & \textbf{\texttt{test\_confuser}} & \textbf{0.9782} & \textbf{0.9222 / 0.8101 / 0.8625} & \textbf{51/54, 6 FA} & --- & --- \\
 \bottomrule
-\multicolumn{7}{@{}l}{\scriptsize *Promoted Stage~2b TensorRT FP16 baseline (\texttt{normal\_q99} $= 2.3663$, max $|\text{PT}-\text{TRT}| \le 0.000691$, 3.83--3.84~ms/clip on RTX~3090). Note: on \texttt{test\_confuser},}\\
-\multicolumn{7}{@{}l}{\scriptsize Stage~2b alone correctly recognizes strike kinematics (51/54); blocking non-knife confusers is handled upstream by Stage~1 + \texttt{WeaponMotionGate} (Table~\ref{tab:e2e}).}
-\end{tabular}
+\end{tabular}%
+}
+\vspace{2pt}
+\parbox{\textwidth}{\scriptsize *Promoted Stage~2b TensorRT FP16 baseline (\texttt{normal\_q99} $= 2.3663$, max $|\text{PT}-\text{TRT}| \le 0.000691$, 3.83--3.84~ms/clip on RTX~3090). On \texttt{test\_confuser}, Stage~2b alone correctly recognizes strike kinematics (51/54); blocking non-knife confusers is handled upstream by Stage~1 + \texttt{WeaponMotionGate} (Table~\ref{tab:e2e}).}
 \end{table*}
 
 \subsection{Edge Compression and 34-Model Multi-Hardware Benchmark}
@@ -342,7 +349,8 @@ Combining the promoted dense FP16 \texttt{YOLO26n kd26x} baselines with Stage~2b
 \caption{Selected Cross-Hardware Accuracy, Engine Footprint, and Pure-GPU Latency ($384\times 640$, $B=1$) from the 34-Model Study}
 \label{tab:edge_bench}
 \footnotesize
-\setlength{\tabcolsep}{4.2pt}
+\setlength{\tabcolsep}{3.5pt}
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}llccc@{}}
 \toprule
 \textbf{Stage \& Model Variant} & \textbf{Key Quality Metric} & \textbf{Size (Orin / 3050)} & \textbf{RTX 3050 Norm / Graph} & \textbf{AGX Orin 50W Norm / Graph} \\
@@ -364,15 +372,17 @@ Combining the promoted dense FP16 \texttt{YOLO26n kd26x} baselines with Stage~2b
 \textbf{S2b} \texttt{pc3d\_t3} / \texttt{pc3d\_dt3} / \texttt{stgcn} FP16 & 0.945--0.978 Win.\ AUC (\texttt{relabel\_v1}) & 1.43 / 1.44 / 6.17 MB & --- & 0.81 / 0.80 / 1.40 ms (Norm) \\
 & & (Orin engines) & & \textbf{0.70 / 0.69 / 0.84 ms} (Graph) \\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}
 \end{table*}
 
 \begin{table}[t]
 \centering
 \caption{Compute-Bound Validation on RTX~3090 ($B=1$, $384\times 640$): Launch-Bound \texttt{YOLO26s} vs.\ Compute-Bound \texttt{YOLO26x}}
 \label{tab:scaling}
-\footnotesize
-\setlength{\tabcolsep}{3.5pt}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\resizebox{\columnwidth}{!}{%
 \begin{tabular}{@{}lcc@{}}
 \toprule
 \textbf{Compression Method} & \textbf{\texttt{YOLO26s} (6.7G MACs)} & \textbf{\texttt{YOLO26x} (62.4G MACs)} \\
@@ -383,7 +393,8 @@ Mixed-Precision INT8 QAD & 1.99 ms ($0.86\times$) & \textbf{4.33 ms ($2.42\times
 Structured Pruning FP16 ($\sim 27\%$) & 1.54 ms ($1.12\times$) & \textbf{3.66 ms ($2.85\times$)} \\
 Stacked Pruned + INT8 QAD & 1.99 ms ($0.86\times$) & \textbf{3.80 ms ($2.75\times$)} \\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}
 \end{table}
 
 \subsection{Full Raw-Video End-to-End Benchmark and Gate Ablation}
@@ -411,7 +422,8 @@ Table~\ref{tab:e2e} and Fig.~\ref{fig:stage2_e2e}(b) show the end-to-end funnel 
 \caption{Full Raw-Video End-to-End TensorRT FP16 Replay Across 24 Held-Out \texttt{.avi} Takes ($\Delta=30$ Frames / 1.0~s)}
 \label{tab:e2e}
 \footnotesize
-\setlength{\tabcolsep}{4pt}
+\setlength{\tabcolsep}{3.5pt}
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}llcccccc@{}}
 \toprule
 \textbf{Split (Duration)} & \textbf{Gate Ver.} & \textbf{S1 Dets} & \textbf{Blocked Pre-2a} & \textbf{Clips $\to$ 2a} & \textbf{Hand Drops} & \textbf{Ev Caught ($\Delta=30$)} & \textbf{FD Clips / Ep (FA/min)} \\
@@ -424,8 +436,10 @@ Table~\ref{tab:e2e} and Fig.~\ref{fig:stage2_e2e}(b) show the end-to-end funnel 
 \texttt{test\_confuser} (10 takes, 6.99m) & \textbf{Track 3-hit (\texttt{v2})} & 22 & \textbf{22 (100\%)} & \textbf{0} & --- & --- (no knife) & \textbf{0 / 0 (0.00, 10/10 clean)} \\
 \texttt{042\_put\_down\_table} (1.89m)* & \textbf{Track 3-hit (\texttt{v2})} & 114 & \textbf{34} (vs.\ 19 \texttt{v1}) & \textbf{197} & \textbf{10} & --- (normal only) & \textbf{0 / 0 (0.00)} \\
 \bottomrule
-\multicolumn{8}{@{}l}{\scriptsize *Separate gate stress test (normal skeletons present in Stage~2 training; 10 hand drops = 5 \texttt{far} + 5 \texttt{no\_person}). Zero upstream gate misses across all 184 events.}
-\end{tabular}
+\end{tabular}%
+}
+\vspace{2pt}
+\parbox{\textwidth}{\scriptsize *Separate gate stress test (normal skeletons present in Stage~2 training; 10 hand drops = 5 \texttt{far} + 5 \texttt{no\_person}). Zero upstream gate misses across all 184 events.}
 \end{table*}
 
 % =============================================================================
