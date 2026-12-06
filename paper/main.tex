@@ -609,10 +609,7 @@ We explicitly document the current boundaries of this study so future deployment
 We presented an end-to-end, real-time hierarchical edge-AI pipeline for bladed-weapon assault detection and documented both the positive and negative empirical evidence required to bridge offline prototypes to raw surveillance video. Three practical takeaways generalize beyond this specific task: (i) explicit confuser classes paired with per-track spatiotemporal plausibility gates eliminate non-weapon false alarms (100\% confuser rejection) without sacrificing threat recall; (ii) frame-exact temporal relabeling and real negative recordings deliver substantially larger gains (AUC $0.713\to 0.945$--$0.964$) than synthetic 3D skeletons, OpenSim multi-yaw re-filming, or architectural complexity; and (iii) on Ampere edge GPUs at batch size~1, super-teacher distillation into dense FP16 nano architectures paired with CUDA Graphs consistently outperforms mixed-precision INT8 Q/DQ and channel pruning. Future work will prioritize multi-room, multi-actor, and multi-weapon evaluation, native CUDA Graph integration in \texttt{src/}, and hardened edge service deployment.
 
 \section*{Acknowledgment}
-The author thanks the School of Electrical Engineering, International University (VNU-HCM), for lab space and hardware support during the internship phase of this project.
-% AUTHOR NOTE: Before submitting to arXiv or a peer-reviewed venue, review the venue's
-% generative-AI disclosure policy and include an explicit statement here if AI tools
-% assisted with code implementation, data inspection workflows, or manuscript editing.
+The author thanks the School of Electrical Engineering, International University (VNU-HCM), for lab space and hardware support during the internship phase of this project. Generative AI coding and writing assistants were used during software implementation, literature search, and manuscript drafting and editing; the author directed the experimental design, collected and audited the physical recordings, executed all benchmarks, and verified every reported result and citation.
 
 \FloatBarrier
 \bibliographystyle{IEEEtran}
