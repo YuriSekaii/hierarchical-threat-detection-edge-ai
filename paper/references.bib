@@ -1,15 +1,15 @@
 % =============================================================================
-% Verified BibTeX entries for:
+% Primary-source verified BibTeX registry for:
 % "A Real-Time Hierarchical Edge-AI Pipeline for Bladed-Weapon Assault Detection"
 %
-% NOTE TO AUTHOR:
-% All entries below are either canonical foundational papers or directly sourced
-% from reports/Edge Knife Detection Literature Review.md and
-% reports/Ampere Edge YOLO Compression Methods.md.
-% Before submitting to arXiv/IEEE, verify bibliographic fields (pages, volumes,
-% exact author lists) against Google Scholar / Crossref / arXiv and insert the
-% additional citations returned by paper/DEEP_RESEARCH_PROMPTS.md.
+% Verification provenance:
+% - reports/Primary-Source Bibliographic Verification.md (11 core/project citations)
+% - reports/Edge Assault Detection Literature Review.md (23 surveyed 2021-2026 works)
 % =============================================================================
+
+% -----------------------------------------------------------------------------
+% Foundational Action Recognition, Tracking, Datasets, Distillation & Pruning
+% -----------------------------------------------------------------------------
 
 @inproceedings{yan2018stgcn,
   author    = {Sijie Yan and Yuanjun Xiong and Dahua Lin},
@@ -37,9 +37,14 @@
 
 @inproceedings{do2024skateformer,
   author    = {Jeonghyeok Do and Munchurl Kim},
-  title     = {SkateFormer: Skeletal-Temporal Transformer for Human Action Recognition},
-  booktitle = {Proceedings of the European Conference on Computer Vision (ECCV)},
-  year      = {2024}
+  title     = {{SkateFormer}: Skeletal-Temporal Transformer for Human Action Recognition},
+  booktitle = {Computer Vision -- {ECCV} 2024},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {15099},
+  pages     = {401--420},
+  year      = {2025},
+  publisher = {Springer},
+  doi       = {10.1007/978-3-031-72940-9_23}
 }
 
 @inproceedings{park2019rkd,
@@ -50,12 +55,13 @@
   pages     = {3967--3976}
 }
 
-@inproceedings{ren2021rmd,
-  author    = {Jie Ren and Stanislav Fort and Jeremiah Liu and Abhijit Guha Roy and Shreyas Padhy and Balaji Lakshminarayanan},
-  title     = {A Simple Fix to Mahalanobis Distance for Improving Near-{OOD} Detection},
-  booktitle = {ICML Workshop on Uncertainty and Robustness in Deep Learning},
-  year      = {2021},
-  note      = {arXiv:2106.09022}
+% FLAG: Non-archival ICML 2021 UDL workshop poster (no proceedings pagination)
+@misc{ren2021rmd,
+  author       = {Jie Ren and Stanislav Fort and Jeremiah Liu and Abhijit Guha Roy and Shreyas Padhy and Balaji Lakshminarayanan},
+  title        = {A Simple Fix to {Mahalanobis} Distance for Improving {Near-OOD} Detection},
+  year         = {2021},
+  howpublished = {arXiv preprint arXiv:2106.09022},
+  note         = {Presented at the ICML 2021 Workshop on Uncertainty and Robustness in Deep Learning (UDL 2021)}
 }
 
 @inproceedings{zhang2022bytetrack,
@@ -71,7 +77,8 @@
   title     = {{CrossKD}: Cross-Head Knowledge Distillation for Object Detection},
   booktitle = {Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)},
   year      = {2024},
-  pages     = {16520--16530}
+  pages     = {16520--16530},
+  doi       = {10.1109/CVPR52733.2024.01605}
 }
 
 @inproceedings{fang2023depgraph,
@@ -85,8 +92,13 @@
 @inproceedings{fang2024isomorphic,
   author    = {Gongfan Fang and Xinyin Ma and Michael Bi Mi and Xinchao Wang},
   title     = {Isomorphic Pruning for Vision Models},
-  booktitle = {Proceedings of the European Conference on Computer Vision (ECCV)},
-  year      = {2024}
+  booktitle = {Computer Vision -- {ECCV} 2024},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {15088},
+  pages     = {232--250},
+  year      = {2025},
+  publisher = {Springer},
+  doi       = {10.1007/978-3-031-73404-5_14}
 }
 
 @inproceedings{pruthi2020tracin,
@@ -106,33 +118,6 @@
   pages     = {7632--7642}
 }
 
-@article{perezhernandez2020sohas,
-  author    = {Francisco P{\'e}rez-Hern{\'a}ndez and Siham Tabik and Alberto Lamas and Roberto Olmos and Hamido Fujita and Francisco Herrera},
-  title     = {Object Detection Binary Classifiers Methodology Based on Deep Learning to Identify Small Objects Handled Similarly: Application in Video Surveillance},
-  journal   = {Knowledge-Based Systems},
-  volume    = {194},
-  pages     = {105590},
-  year      = {2020}
-}
-
-@article{salazargonzalez2020cctv,
-  author    = {Jose Luis Salazar Gonz{\'a}lez and Carlos Zaccaro and Juan A. {\'A}lvarez-Garc{\'i}a and Luis M. Soria Morillo and Fernando Sancho Caparrini},
-  title     = {Real-Time Gun Detection in {CCTV}: An Open Problem},
-  journal   = {Neural Networks},
-  volume    = {132},
-  pages     = {297--308},
-  year      = {2020}
-}
-
-@article{lamas2022wedepe,
-  author    = {Alberto Lamas and Siham Tabik and Antonio C. Montes and Francisco P{\'e}rez-Hern{\'a}ndez and Jorge Garc{\'i}a and Roberto Olmos and Francisco Herrera},
-  title     = {Human Pose Estimation for Mitigating False Negatives in Weapon Detection in Video-Surveillance},
-  journal   = {Neurocomputing},
-  volume    = {489},
-  pages     = {488--503},
-  year      = {2022}
-}
-
 @inproceedings{lin2014coco,
   author    = {Tsung-Yi Lin and Michael Maire and Serge Belongie and James Hays and Pietro Perona and Deva Ramanan and Piotr Doll{\'a}r and C. Lawrence Zitnick},
   title     = {Microsoft {COCO}: Common Objects in Context},
@@ -149,27 +134,294 @@
   pages     = {6450--6459}
 }
 
-% TODO_DEEP_RESEARCH: Verify exact technical report arXiv ID / authors for YOLO26
+% Official Ultralytics YOLO26 primary reference (NOT third-party arXiv:2509.25164)
 @misc{ultralytics2026yolo26,
-  author       = {Glenn Jocher and Jing Qiu},
-  title        = {Ultralytics {YOLO26}: End-to-End {NMS}-Free Real-Time Vision Models},
+  author       = {Glenn Jocher and Jing Qiu and Mengyu Liu and Shuai Lyu and Fatih Cagatay Akyon and Muhammet Esat Kalfaoglu},
+  title        = {Ultralytics {YOLO26}: Unified Real-Time End-to-End Vision Models},
   year         = {2026},
-  howpublished = {\url{https://docs.ultralytics.com/models/yolo26}}
+  howpublished = {arXiv preprint arXiv:2606.03748}
 }
 
-@misc{nvidia2025tensorrt,
+% -----------------------------------------------------------------------------
+% Weapon / Knife CCTV Surveillance, Confusers & Temporal Filtering
+% -----------------------------------------------------------------------------
+
+@article{perezhernandez2020sohas,
+  author  = {Francisco P{\'e}rez-Hern{\'a}ndez and Siham Tabik and Alberto Lamas and Roberto Olmos and Hamido Fujita and Francisco Herrera},
+  title   = {Object Detection Binary Classifiers Methodology Based on Deep Learning to Identify Small Objects Handled Similarly: Application in Video Surveillance},
+  journal = {Knowledge-Based Systems},
+  volume  = {194},
+  pages   = {105590},
+  year    = {2020}
+}
+
+@article{salazargonzalez2020cctv,
+  author  = {Jose Luis Salazar Gonz{\'a}lez and Carlos Zaccaro and Juan A. {\'A}lvarez-Garc{\'i}a and Luis M. Soria Morillo and Fernando Sancho Caparrini},
+  title   = {Real-Time Gun Detection in {CCTV}: An Open Problem},
+  journal = {Neural Networks},
+  volume  = {132},
+  pages   = {297--308},
+  year    = {2020}
+}
+
+% FLAG: Verify 5th author on ScienceDirect (DBLP: Jorge Garcia-Torres Fernandez vs. lab page: Jorge Garcia)
+@article{lamas2022wedepe,
+  author  = {Alberto Lamas and Siham Tabik and Antonio Cano Montes and Francisco P{\'e}rez-Hern{\'a}ndez and Jorge Garc{\'i}a-Torres Fern{\'a}ndez and Roberto Olmos and Francisco Herrera},
+  title   = {Human Pose Estimation for Mitigating False Negatives in Weapon Detection in Video-Surveillance},
+  journal = {Neurocomputing},
+  volume  = {489},
+  pages   = {488--503},
+  year    = {2022},
+  doi     = {10.1016/j.neucom.2021.12.059}
+}
+
+@article{hnoohom2022acf,
+  author  = {Narit Hnoohom and Pitchaya Chotivatunyu and Anuchit Jitpattanakul},
+  title   = {{ACF}: An Armed {CCTV} Footage Dataset for Enhancing Weapon Detection},
+  journal = {Sensors},
+  volume  = {22},
+  number  = {19},
+  pages   = {7158},
+  year    = {2022},
+  doi     = {10.3390/s22197158}
+}
+
+@article{torregrosa2024effective,
+  author  = {{\'A}ngel Torregrosa-Dom{\'i}nguez and Juan A. {\'A}lvarez-Garc{\'i}a and Jose L. Salazar-Gonz{\'a}lez and Luis M. Soria-Morillo},
+  title   = {Effective Strategies for Enhancing Real-Time Weapons Detection in Industry},
+  journal = {Applied Sciences},
+  volume  = {14},
+  number  = {18},
+  pages   = {8198},
+  year    = {2024},
+  doi     = {10.3390/app14188198}
+}
+
+@inproceedings{fernandeztesta2024distributed,
+  author    = {Sergio Fernandez-Testa and Edwin Salcedo},
+  title     = {Distributed Intelligent Video Surveillance for Early Armed Robbery Detection Based on Deep Learning},
+  booktitle = {2024 37th {SIBGRAPI} Conference on Graphics, Patterns and Images ({SIBGRAPI})},
+  pages     = {1--6},
+  year      = {2024},
+  publisher = {IEEE},
+  doi       = {10.1109/SIBGRAPI62404.2024.10716299}
+}
+
+@article{omiotek2025effectiveness,
+  author  = {Zbigniew Omiotek},
+  title   = {Effectiveness of Modern Models Belonging to the {YOLO} and Vision Transformer Architectures in Dangerous Items Detection},
+  journal = {Electronics},
+  volume  = {14},
+  number  = {17},
+  pages   = {3540},
+  year    = {2025},
+  doi     = {10.3390/electronics14173540}
+}
+
+@article{murugan2025aibased,
+  author  = {Thangavel Murugan and Nasurudeen Ahamed Noor Mohamed Badusha and Amnah Rashed Obaid Ali Semaihi and Maryam Mohamed Rashed Alkindi and Eman Mohammed Rashed Alnaqbi and Ghala Hmouda Turki Alketbi},
+  title   = {{AI}-Based Weapon Detection for Security Surveillance: Recent Research Advances (2016--2025)},
+  journal = {Electronics},
+  volume  = {14},
+  number  = {23},
+  pages   = {4609},
+  year    = {2025},
+  doi     = {10.3390/electronics14234609}
+}
+
+@article{fierrosilva2026comparative,
+  author  = {Fierro Silva, Carlos Julio and Del-Valle-Soto, Carolina and Bran, Carlos and Varela-Ald{\'a}s, Jos{\'e}},
+  title   = {Comparative Analysis of Previous {YOLO} Detectors and {YOLOv26s} for Real-Time Weapon Detection in Video Surveillance},
+  journal = {Frontiers in Computer Science},
+  volume  = {8},
+  pages   = {1789702},
+  year    = {2026},
+  doi     = {10.3389/fcomp.2026.1789702}
+}
+
+% -----------------------------------------------------------------------------
+% Skeleton-Based Violence, Armed-Assault Recognition & Surveillance Cascades
+% -----------------------------------------------------------------------------
+
+@article{yang2022msastgcn,
+  author  = {Huaigang Yang and Ziliang Ren and Huaqiang Yuan and Wenhong Wei and Qieshi Zhang and Zhaolong Zhang},
+  title   = {Multi-Scale and Attention Enhanced Graph Convolution Network for Skeleton-Based Violence Action Recognition},
+  journal = {Frontiers in Neurorobotics},
+  volume  = {16},
+  pages   = {1091361},
+  year    = {2022},
+  doi     = {10.3389/fnbot.2022.1091361}
+}
+
+@article{garciacobo2023human,
+  author  = {Guillermo Garcia-Cobo and Juan C. SanMiguel},
+  title   = {Human Skeletons and Change Detection for Efficient Violence Detection in Surveillance Videos},
+  journal = {Computer Vision and Image Understanding},
+  volume  = {233},
+  pages   = {103739},
+  year    = {2023},
+  doi     = {10.1016/j.cviu.2023.103739}
+}
+
+@inproceedings{sun2023hsc,
+  author    = {Shengyang Sun and Xiaojin Gong},
+  title     = {Hierarchical Semantic Contrast for Scene-Aware Video Anomaly Detection},
+  booktitle = {Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)},
+  pages     = {22846--22855},
+  year      = {2023}
+}
+
+@article{ruizsantaquiteria2023handgun,
+  author  = {Jesus Ruiz-Santaquiteria and Alberto Velasco-Mata and Noelia Vallez and Oscar Deniz and Gloria Bueno},
+  title   = {Improving Handgun Detection Through a Combination of Visual Features and Body Pose-Based Data},
+  journal = {Pattern Recognition},
+  volume  = {136},
+  pages   = {109252},
+  year    = {2023},
+  doi     = {10.1016/j.patcog.2022.109252}
+}
+
+@article{bhatt2023weapon,
+  author  = {Anant Bhatt and Amit Ganatra},
+  title   = {Weapon Operating Pose Detection and Suspicious Human Activity Classification Using Skeleton Graphs},
+  journal = {Mathematical Biosciences and Engineering},
+  volume  = {20},
+  number  = {2},
+  pages   = {2669--2690},
+  year    = {2023},
+  doi     = {10.3934/mbe.2023125}
+}
+
+@article{lopez2023twostage,
+  author  = {Dylan Josh Domingo Lopez and C. C. Lien},
+  title   = {Two-Stage Complex Action Recognition Framework for Real-Time Surveillance Automatic Violence Detection},
+  journal = {Journal of Ambient Intelligence and Humanized Computing},
+  volume  = {14},
+  number  = {12},
+  pages   = {15983--15996},
+  year    = {2023},
+  doi     = {10.1007/s12652-023-04679-6}
+}
+
+@article{huang2025idg,
+  author  = {Hong Huang and Qingping Jiang},
+  title   = {{IDG-ViolenceNet}: A Video Violence Detection Model Integrating Identity-Aware Graphs and {3D-CNN}},
+  journal = {Sensors},
+  volume  = {25},
+  number  = {20},
+  pages   = {6272},
+  year    = {2025},
+  doi     = {10.3390/s25206272}
+}
+
+% -----------------------------------------------------------------------------
+% Batch-1 Edge TensorRT Compression, Q/DQ Reformat, QAD, OSA & CUDA Graphs
+% -----------------------------------------------------------------------------
+
+@misc{nvidia2026tensorrt,
   author       = {{NVIDIA Corporation}},
-  title        = {{NVIDIA TensorRT} and {TensorRT Model Optimizer} Documentation: Explicit Quantization and {CUDA} Graphs},
-  year         = {2025},
-  howpublished = {\url{https://docs.nvidia.com/deeplearning/tensorrt/}}
+  title        = {{NVIDIA TensorRT} 10.x Best Practices Guide: Hardware and Software Environment and Working with Quantized Types},
+  year         = {2026},
+  howpublished = {\url{https://docs.nvidia.com/deeplearning/tensorrt/10.x.x/performance/hw-sw-environment.html}}
 }
 
-% =============================================================================
-% PLACEHOLDER SLOTS TO FILL VIA paper/DEEP_RESEARCH_PROMPTS.md:
-% 1. Recent (2023-2026) peer-reviewed weapon/knife CCTV surveillance & confuser benchmarks
-%    (e.g., ACF dataset MDPI Sensors 2022, Frontiers YOLO26 weapon study 2026, PRISMA review 2025).
-% 2. Recent (2022-2026) skeleton-based violent/assault action recognition & surveillance cascades.
-% 3. Edge GPU / Jetson Orin TensorRT batch=1 INT8 Q/DQ Reformat & CUDA Graph latency studies
-%    (plus QATDet ISPRS 2026 / OSA inverse-area distillation exact BibTeX).
-% 4. Data-centric label auditing / temporal boundary noise in action detection.
-% =============================================================================
+@article{luo2026qatdet,
+  author  = {Xuanshu Luo and Gabor Fogarasi and Alan Syrgak and Paul Walther and Martin Werner},
+  title   = {Quantization-Aware Training for Efficient Object Detection on {FPGAs}: Case Studies},
+  journal = {ISPRS Annals of the Photogrammetry, Remote Sensing and Spatial Information Sciences},
+  volume  = {XI-2-2026},
+  pages   = {697--704},
+  year    = {2026},
+  doi     = {10.5194/isprs-annals-XI-2-2026-697-2026}
+}
+
+@misc{xin2026qad,
+  author       = {Meng Xin and Sweta Priyadarshi and Jingyu Xin and Bilal Kartal and Aditya Vavre and Asma Kuriparambil Thekkumpate and Zijia Chen and Ameya Sunil Mahabaleshwarkar and Ido Shahaf and Akhiad Bercovich and Kinjal Patel and Suguna Varshini Velury and Chenjie Luo and Zhiyu Cheng and Jenny Chen and Chen-Han Yu and Wei Ping and Oleg Rybakov and Nima Tajbakhsh and Oluwatobi Olabiyi and Dusan Stosic and Di Wu and Song Han and Eric Chung and Sharath Turuvekere Sreenivas and Bryan Catanzaro and Yoshi Suhara and Tijmen Blankevoort and Huizi Mao},
+  title        = {Quantization-Aware Distillation for {NVFP4} Inference Accuracy Recovery},
+  year         = {2026},
+  howpublished = {arXiv preprint arXiv:2601.20088}
+}
+
+@misc{park2026replay,
+  author       = {Se Un Park and Kyungkeon Chung and Huigeol Kim and Junyoung Park},
+  title        = {Replay Pruning and Few-Bit Integer Inference for Hardware-Efficient Speed-Sign Recognition},
+  year         = {2026},
+  howpublished = {arXiv preprint arXiv:2610.22811}
+}
+
+@misc{sinha2026gpuresident,
+  author       = {Soham Sinha and Rahul Choudhury and Shekhar Dwivedi and Gregory Lee and Gigon Bae and Anisha Goel and Elena Agostini and Patrick O'Grady and Yosi Levi and Mahdi Azizian},
+  title        = {{GPU}-Resident Execution for Timing-Predictable Sensor Processing Systems},
+  year         = {2026},
+  howpublished = {arXiv preprint arXiv:2610.13809}
+}
+
+@inproceedings{yang2023dwpose,
+  author    = {Zhendong Yang and Ailing Zeng and Chun Yuan and Yu Li},
+  title     = {Effective Whole-Body Pose Estimation with Two-Stages Distillation},
+  booktitle = {Proceedings of the IEEE/CVF International Conference on Computer Vision Workshops (ICCVW)},
+  pages     = {4210--4220},
+  year      = {2023},
+  doi       = {10.1109/ICCVW60793.2023.00455}
+}
+
+@misc{jiang2023rtmpose,
+  author       = {Tao Jiang and Peng Lu and Li Zhang and Ningsheng Ma and Rui Han and Chengqi Lyu and Yining Li and Kai Chen},
+  title        = {{RTMPose}: Real-Time Multi-Person Pose Estimation Based on {MMPose}},
+  year         = {2023},
+  howpublished = {arXiv preprint arXiv:2303.07399}
+}
+
+% -----------------------------------------------------------------------------
+% Data-Centric Label Auditing & Temporal Boundary Noise
+% -----------------------------------------------------------------------------
+
+@inproceedings{schubert2024identifying,
+  author    = {Marius Schubert and Tobias Riedlinger and Karsten Kahl and Daniel Kr{\"o}ll and Sebastian Schoenen and Sini{\v{s}}a {\v{S}}egvi{\'c} and Matthias Rottmann},
+  title     = {Identifying Label Errors in Object Detection Datasets by Loss Inspection},
+  booktitle = {Proceedings of the IEEE/CVF Winter Conference on Applications of Computer Vision (WACV)},
+  pages     = {4570--4579},
+  year      = {2024},
+  doi       = {10.1109/WACV57701.2024.00452}
+}
+
+@misc{chachula2022combating,
+  author       = {Krystian Chachu{\l}a and Jakub {\L}yskawa and Bart{\l}omiej Olber and Piotr Fr{\k{a}}tczak and Adam Popowicz and Krystian Radlak},
+  title        = {Combating Noisy Labels in Object Detection Datasets},
+  year         = {2022},
+  howpublished = {arXiv preprint arXiv:2211.13993}
+}
+
+@inproceedings{zhang2021cola,
+  author    = {Can Zhang and Meng Cao and Dongming Yang and Jie Chen and Yuexian Zou},
+  title     = {{CoLA}: Weakly-Supervised Temporal Action Localization with Snippet Contrastive Learning},
+  booktitle = {Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)},
+  pages     = {16005--16014},
+  year      = {2021}
+}
+
+@inproceedings{mu2025energy,
+  author    = {Chenyu Mu and Jiahua Li and Kun Wei and Cheng Deng},
+  title     = {Energy vs.\ Noise: Towards Robust Temporal Action Localization in Open-World},
+  booktitle = {Proceedings of the AAAI Conference on Artificial Intelligence (AAAI)},
+  volume    = {39},
+  number    = {6},
+  pages     = {6164--6172},
+  year      = {2025},
+  doi       = {10.1609/aaai.v39i6.32659}
+}
+
+@inproceedings{liu2026lagovad,
+  author    = {Zihao Liu and Xiaoyu Wu and Jianqin Wu and Xuxu Wang and Linlin Yang},
+  title     = {Language-Guided Open-World Video Anomaly Detection Under Weak Supervision},
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  year      = {2026},
+  note      = {arXiv:2503.13160}
+}
+
+@misc{liu2025rethinking,
+  author       = {Zihao Liu and Xiaoyu Wu and Wenna Li and Linlin Yang and Shengjin Wang},
+  title        = {Rethinking Metrics and Benchmarks of Video Anomaly Detection},
+  year         = {2025},
+  howpublished = {arXiv preprint arXiv:2505.19022}
+}

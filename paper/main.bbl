@@ -40,34 +40,59 @@ G.~Fang, X.~Ma, M.~Song, M.~B. Mi, and X.~Wang, ``{DepGraph}: Towards any
 
 \bibitem{fang2024isomorphic}
 G.~Fang, X.~Ma, M.~B. Mi, and X.~Wang, ``Isomorphic pruning for vision
-  models,'' in \emph{Proceedings of the European Conference on Computer Vision
-  (ECCV)}, 2024.
+  models,'' in \emph{Computer Vision -- {ECCV} 2024}, ser. Lecture Notes in
+  Computer Science, vol. 15088.\hskip 1em plus 0.5em minus 0.4em\relax
+  Springer, 2025, pp. 232--250.
 
 \bibitem{salazargonzalez2020cctv}
 J.~L.~S. Gonz{\'a}lez, C.~Zaccaro, J.~A. {\'A}lvarez-Garc{\'i}a, L.~M.~S.
   Morillo, and F.~S. Caparrini, ``Real-time gun detection in {CCTV}: An open
   problem,'' \emph{Neural Networks}, vol. 132, pp. 297--308, 2020.
 
+\bibitem{murugan2025aibased}
+T.~Murugan, N.~A. N.~M. Badusha, A.~R. O.~A. Semaihi, M.~M.~R. Alkindi,
+  E.~M.~R. Alnaqbi, and G.~H.~T. Alketbi, ``{AI}-based weapon detection for
+  security surveillance: Recent research advances (2016--2025),''
+  \emph{Electronics}, vol.~14, no.~23, p. 4609, 2025.
+
+\bibitem{hnoohom2022acf}
+N.~Hnoohom, P.~Chotivatunyu, and A.~Jitpattanakul, ``{ACF}: An armed {CCTV}
+  footage dataset for enhancing weapon detection,'' \emph{Sensors}, vol.~22,
+  no.~19, p. 7158, 2022.
+
+\bibitem{fernandeztesta2024distributed}
+S.~Fernandez-Testa and E.~Salcedo, ``Distributed intelligent video surveillance
+  for early armed robbery detection based on deep learning,'' in \emph{2024
+  37th {SIBGRAPI} Conference on Graphics, Patterns and Images
+  ({SIBGRAPI})}.\hskip 1em plus 0.5em minus 0.4em\relax IEEE, 2024, pp. 1--6.
+
+\bibitem{omiotek2025effectiveness}
+Z.~Omiotek, ``Effectiveness of modern models belonging to the {YOLO} and vision
+  transformer architectures in dangerous items detection,'' \emph{Electronics},
+  vol.~14, no.~17, p. 3540, 2025.
+
 \bibitem{lamas2022wedepe}
-A.~Lamas, S.~Tabik, A.~C. Montes, F.~P{\'e}rez-Hern{\'a}ndez, J.~Garc{\'i}a,
-  R.~Olmos, and F.~Herrera, ``Human pose estimation for mitigating false
-  negatives in weapon detection in video-surveillance,'' \emph{Neurocomputing},
-  vol. 489, pp. 488--503, 2022.
+A.~Lamas, S.~Tabik, A.~C. Montes, F.~P{\'e}rez-Hern{\'a}ndez, J.~G.-T.
+  Fern{\'a}ndez, R.~Olmos, and F.~Herrera, ``Human pose estimation for
+  mitigating false negatives in weapon detection in video-surveillance,''
+  \emph{Neurocomputing}, vol. 489, pp. 488--503, 2022.
+
+\bibitem{torregrosa2024effective}
+{\'A}.~Torregrosa-Dom{\'i}nguez, J.~A. {\'A}lvarez-Garc{\'i}a, J.~L.
+  Salazar-Gonz{\'a}lez, and L.~M. Soria-Morillo, ``Effective strategies for
+  enhancing real-time weapons detection in industry,'' \emph{Applied Sciences},
+  vol.~14, no.~18, p. 8198, 2024.
 
 \bibitem{ultralytics2026yolo26}
-G.~Jocher and J.~Qiu, ``Ultralytics {YOLO26}: End-to-end {NMS}-free real-time
-  vision models,'' \url{https://docs.ultralytics.com/models/yolo26}, 2026.
+G.~Jocher, J.~Qiu, M.~Liu, S.~Lyu, F.~C. Akyon, and M.~E. Kalfaoglu,
+  ``Ultralytics {YOLO26}: Unified real-time end-to-end vision models,'' arXiv
+  preprint arXiv:2606.03748, 2026.
 
-\bibitem{wang2024crosskd}
-J.~Wang, Y.~Chen, Z.~Zheng, X.~Li, M.-M. Cheng, and Q.~Hou, ``{CrossKD}:
-  Cross-head knowledge distillation for object detection,'' in
-  \emph{Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern
-  Recognition (CVPR)}, 2024, pp. 16\,520--16\,530.
-
-\bibitem{menon2021kd_semiparametric}
-A.~K. Menon, A.~S. Rawat, S.~Reddi, S.~Kim, and S.~Kumar, ``A statistical
-  perspective on distillation,'' in \emph{Proceedings of the International
-  Conference on Machine Learning (ICML)}, 2021, pp. 7632--7642.
+\bibitem{fierrosilva2026comparative}
+C.~J. Fierro~Silva, C.~Del-Valle-Soto, C.~Bran, and J.~Varela-Ald{\'a}s,
+  ``Comparative analysis of previous {YOLO} detectors and {YOLOv26s} for
+  real-time weapon detection in video surveillance,'' \emph{Frontiers in
+  Computer Science}, vol.~8, p. 1789702, 2026.
 
 \bibitem{yan2018stgcn}
 S.~Yan, Y.~Xiong, and D.~Lin, ``Spatial temporal graph convolutional networks
@@ -87,9 +112,10 @@ T.-Y. Lin, M.~Maire, S.~Belongie, J.~Hays, P.~Perona, D.~Ramanan,
   (ECCV)}, 2014, pp. 740--755.
 
 \bibitem{do2024skateformer}
-J.~Do and M.~Kim, ``Skateformer: Skeletal-temporal transformer for human action
-  recognition,'' in \emph{Proceedings of the European Conference on Computer
-  Vision (ECCV)}, 2024.
+J.~Do and M.~Kim, ``{SkateFormer}: Skeletal-temporal transformer for human
+  action recognition,'' in \emph{Computer Vision -- {ECCV} 2024}, ser. Lecture
+  Notes in Computer Science, vol. 15099.\hskip 1em plus 0.5em minus 0.4em\relax
+  Springer, 2025, pp. 401--420.
 
 \bibitem{duan2022poseconv3d}
 H.~Duan, Y.~Zhao, K.~Chen, D.~Lin, and B.~Dai, ``Revisiting skeleton-based
@@ -107,11 +133,49 @@ W.~Park, D.~Kim, Y.~Lu, and M.~Cho, ``Relational knowledge distillation,'' in
   \emph{Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern
   Recognition (CVPR)}, 2019, pp. 3967--3976.
 
+\bibitem{yang2022msastgcn}
+H.~Yang, Z.~Ren, H.~Yuan, W.~Wei, Q.~Zhang, and Z.~Zhang, ``Multi-scale and
+  attention enhanced graph convolution network for skeleton-based violence
+  action recognition,'' \emph{Frontiers in Neurorobotics}, vol.~16, p. 1091361,
+  2022.
+
+\bibitem{garciacobo2023human}
+G.~Garcia-Cobo and J.~C. SanMiguel, ``Human skeletons and change detection for
+  efficient violence detection in surveillance videos,'' \emph{Computer Vision
+  and Image Understanding}, vol. 233, p. 103739, 2023.
+
+\bibitem{huang2025idg}
+H.~Huang and Q.~Jiang, ``{IDG-ViolenceNet}: A video violence detection model
+  integrating identity-aware graphs and {3D-CNN},'' \emph{Sensors}, vol.~25,
+  no.~20, p. 6272, 2025.
+
+\bibitem{sun2023hsc}
+S.~Sun and X.~Gong, ``Hierarchical semantic contrast for scene-aware video
+  anomaly detection,'' in \emph{Proceedings of the IEEE/CVF Conference on
+  Computer Vision and Pattern Recognition (CVPR)}, 2023, pp. 22\,846--22\,855.
+
+\bibitem{ruizsantaquiteria2023handgun}
+J.~Ruiz-Santaquiteria, A.~Velasco-Mata, N.~Vallez, O.~Deniz, and G.~Bueno,
+  ``Improving handgun detection through a combination of visual features and
+  body pose-based data,'' \emph{Pattern Recognition}, vol. 136, p. 109252,
+  2023.
+
+\bibitem{bhatt2023weapon}
+A.~Bhatt and A.~Ganatra, ``Weapon operating pose detection and suspicious human
+  activity classification using skeleton graphs,'' \emph{Mathematical
+  Biosciences and Engineering}, vol.~20, no.~2, pp. 2669--2690, 2023.
+
+\bibitem{lopez2023twostage}
+D.~J.~D. Lopez and C.~C. Lien, ``Two-stage complex action recognition framework
+  for real-time surveillance automatic violence detection,'' \emph{Journal of
+  Ambient Intelligence and Humanized Computing}, vol.~14, no.~12, pp.
+  15\,983--15\,996, 2023.
+
 \bibitem{ren2021rmd}
 J.~Ren, S.~Fort, J.~Liu, A.~G. Roy, S.~Padhy, and B.~Lakshminarayanan, ``A
-  simple fix to mahalanobis distance for improving near-{OOD} detection,'' in
-  \emph{ICML Workshop on Uncertainty and Robustness in Deep Learning}, 2021,
-  arXiv:2106.09022.
+  simple fix to {Mahalanobis} distance for improving {Near-OOD} detection,''
+  arXiv preprint arXiv:2106.09022, 2021, presented at the ICML 2021 Workshop on
+  Uncertainty and Robustness in Deep Learning (UDL 2021).
 
 \bibitem{zhang2022bytetrack}
 Y.~Zhang, P.~Sun, Y.~Jiang, D.~Yu, F.~Weng, Z.~Yuan, P.~Luo, W.~Liu, and
@@ -119,9 +183,91 @@ Y.~Zhang, P.~Sun, Y.~Jiang, D.~Yu, F.~Weng, Z.~Yuan, P.~Luo, W.~Liu, and
   box,'' in \emph{Proceedings of the European Conference on Computer Vision
   (ECCV)}, 2022, pp. 1--21.
 
-\bibitem{nvidia2025tensorrt}
-{NVIDIA Corporation}, ``{NVIDIA TensorRT} and {TensorRT Model Optimizer}
-  documentation: Explicit quantization and {CUDA} graphs,''
-  \url{https://docs.nvidia.com/deeplearning/tensorrt/}, 2025.
+\bibitem{nvidia2026tensorrt}
+{NVIDIA Corporation}, ``{NVIDIA TensorRT} 10.x best practices guide: Hardware
+  and software environment and working with quantized types,''
+  \url{https://docs.nvidia.com/deeplearning/tensorrt/10.x.x/performance/hw-sw-environment.html},
+  2026.
+
+\bibitem{xin2026qad}
+M.~Xin, S.~Priyadarshi, J.~Xin, B.~Kartal, A.~Vavre, A.~K. Thekkumpate,
+  Z.~Chen, A.~S. Mahabaleshwarkar, I.~Shahaf, A.~Bercovich, K.~Patel, S.~V.
+  Velury, C.~Luo, Z.~Cheng, J.~Chen, C.-H. Yu, W.~Ping, O.~Rybakov,
+  N.~Tajbakhsh, O.~Olabiyi, D.~Stosic, D.~Wu, S.~Han, E.~Chung, S.~T.
+  Sreenivas, B.~Catanzaro, Y.~Suhara, T.~Blankevoort, and H.~Mao,
+  ``Quantization-aware distillation for {NVFP4} inference accuracy recovery,''
+  arXiv preprint arXiv:2601.20088, 2026.
+
+\bibitem{luo2026qatdet}
+X.~Luo, G.~Fogarasi, A.~Syrgak, P.~Walther, and M.~Werner, ``Quantization-aware
+  training for efficient object detection on {FPGAs}: Case studies,''
+  \emph{ISPRS Annals of the Photogrammetry, Remote Sensing and Spatial
+  Information Sciences}, vol. XI-2-2026, pp. 697--704, 2026.
+
+\bibitem{park2026replay}
+S.~U. Park, K.~Chung, H.~Kim, and J.~Park, ``Replay pruning and few-bit integer
+  inference for hardware-efficient speed-sign recognition,'' arXiv preprint
+  arXiv:2610.22811, 2026.
+
+\bibitem{sinha2026gpuresident}
+S.~Sinha, R.~Choudhury, S.~Dwivedi, G.~Lee, G.~Bae, A.~Goel, E.~Agostini,
+  P.~O'Grady, Y.~Levi, and M.~Azizian, ``{GPU}-resident execution for
+  timing-predictable sensor processing systems,'' arXiv preprint
+  arXiv:2610.13809, 2026.
+
+\bibitem{wang2024crosskd}
+J.~Wang, Y.~Chen, Z.~Zheng, X.~Li, M.-M. Cheng, and Q.~Hou, ``{CrossKD}:
+  Cross-head knowledge distillation for object detection,'' in
+  \emph{Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern
+  Recognition (CVPR)}, 2024, pp. 16\,520--16\,530.
+
+\bibitem{menon2021kd_semiparametric}
+A.~K. Menon, A.~S. Rawat, S.~Reddi, S.~Kim, and S.~Kumar, ``A statistical
+  perspective on distillation,'' in \emph{Proceedings of the International
+  Conference on Machine Learning (ICML)}, 2021, pp. 7632--7642.
+
+\bibitem{yang2023dwpose}
+Z.~Yang, A.~Zeng, C.~Yuan, and Y.~Li, ``Effective whole-body pose estimation
+  with two-stages distillation,'' in \emph{Proceedings of the IEEE/CVF
+  International Conference on Computer Vision Workshops (ICCVW)}, 2023, pp.
+  4210--4220.
+
+\bibitem{jiang2023rtmpose}
+T.~Jiang, P.~Lu, L.~Zhang, N.~Ma, R.~Han, C.~Lyu, Y.~Li, and K.~Chen,
+  ``{RTMPose}: Real-time multi-person pose estimation based on {MMPose},''
+  arXiv preprint arXiv:2303.07399, 2023.
+
+\bibitem{schubert2024identifying}
+M.~Schubert, T.~Riedlinger, K.~Kahl, D.~Kr{\"o}ll, S.~Schoenen,
+  S.~{\v{S}}egvi{\'c}, and M.~Rottmann, ``Identifying label errors in object
+  detection datasets by loss inspection,'' in \emph{Proceedings of the IEEE/CVF
+  Winter Conference on Applications of Computer Vision (WACV)}, 2024, pp.
+  4570--4579.
+
+\bibitem{chachula2022combating}
+K.~Chachu{\l}a, J.~{\L}yskawa, B.~Olber, P.~Fr{\k{a}}tczak, A.~Popowicz, and
+  K.~Radlak, ``Combating noisy labels in object detection datasets,'' arXiv
+  preprint arXiv:2211.13993, 2022.
+
+\bibitem{liu2025rethinking}
+Z.~Liu, X.~Wu, W.~Li, L.~Yang, and S.~Wang, ``Rethinking metrics and benchmarks
+  of video anomaly detection,'' arXiv preprint arXiv:2505.19022, 2025.
+
+\bibitem{zhang2021cola}
+C.~Zhang, M.~Cao, D.~Yang, J.~Chen, and Y.~Zou, ``{CoLA}: Weakly-supervised
+  temporal action localization with snippet contrastive learning,'' in
+  \emph{Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern
+  Recognition (CVPR)}, 2021, pp. 16\,005--16\,014.
+
+\bibitem{mu2025energy}
+C.~Mu, J.~Li, K.~Wei, and C.~Deng, ``Energy vs.\ noise: Towards robust temporal
+  action localization in open-world,'' in \emph{Proceedings of the AAAI
+  Conference on Artificial Intelligence (AAAI)}, vol.~39, no.~6, 2025, pp.
+  6164--6172.
+
+\bibitem{liu2026lagovad}
+Z.~Liu, X.~Wu, J.~Wu, X.~Wang, and L.~Yang, ``Language-guided open-world video
+  anomaly detection under weak supervision,'' in \emph{International Conference
+  on Learning Representations (ICLR)}, 2026, arXiv:2503.13160.
 
 \end{thebibliography}
