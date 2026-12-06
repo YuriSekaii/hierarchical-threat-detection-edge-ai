@@ -1,31 +1,30 @@
-\documentclass[conference]{IEEEtran}
-\IEEEoverridecommandlockouts
+\documentclass[journal]{IEEEtran}
 
 \usepackage{cite}
 \usepackage{amsmath,amssymb,amsfonts}
 \usepackage{graphicx}
 \usepackage{booktabs}
+\usepackage{tabularx}
 \usepackage{multirow}
 \usepackage{xcolor}
 \usepackage{url}
 \usepackage[hidelinks]{hyperref}
 
+\renewcommand{\arraystretch}{1.14}
+
 \begin{document}
 
 \title{A Real-Time Hierarchical Edge-AI Pipeline for Bladed-Weapon Assault Detection: Spatiotemporal Plausibility Gating, Data-Centric Relabeling, and Ampere TensorRT Compression}
 
-\author{
-\IEEEauthorblockN{Phu Nguyen}
-\IEEEauthorblockA{School of Electrical Engineering\\
-International University -- Vietnam National University Ho Chi Minh City (VNU-HCM)\\
-Ho Chi Minh City, Vietnam\\
-Email: sekaiiyuri@gmail.com}
-}
+\author{Phu~Nguyen%
+\thanks{P.~Nguyen is with the School of Electrical Engineering, International University -- Vietnam National University Ho Chi Minh City (VNU-HCM), Ho Chi Minh City, Vietnam (e-mail: sekaiiyuri@gmail.com).}}
+
+\markboth{Preprint -- Manuscript in Preparation (December 2026)}{Nguyen: Real-Time Hierarchical Edge-AI Pipeline for Bladed-Weapon Assault Detection}
 
 \maketitle
 
 \begin{abstract}
-Deploying automated bladed-weapon assault detection on edge surveillance hardware requires balancing four competing constraints: low idle compute and memory footprint, resistance to visually similar handheld confusers (phones, pens, wallets, remotes), accurate recognition of violent kinematics under real camera geometry, and low-latency batch-1 execution on resource-constrained GPUs. We present a real-time, three-stage hierarchical vision pipeline compiled in TensorRT FP16 at $384\times 640$ resolution. While idle, Stage~1 scans live video at 3~FPS using a \texttt{YOLO26x}-distilled \texttt{YOLO26n} weapon detector trained with an explicit \texttt{phone} confuser class, post-distillation non-maximum suppression ($\text{IoU}=0.50$), and a hybrid out-of-fold / gradient-alignment training audit. Two lightweight spatiotemporal plausibility gates---a per-track 3-hit \texttt{WeaponMotionGate} and a torso-scale-invariant \texttt{weapon\_in\_hand} proximity filter---trigger 30~FPS Stage~2a pose tracking (\texttt{YOLO26n-pose} + ByteTrack) and Stage~2b action classification (a 3-model ensemble of two 598k-parameter \texttt{PoseConv3D} networks and \texttt{ST-GCN}) over an in-memory hybrid TurboJPEG ring buffer that cuts 40-second 1080p frame-buffer RAM by 97.5\% (7,464~MB to 188.5~MB). Across 358 real recordings, frame-exact temporal relabeling and boundary-aware sampling raise unseen Stage~2b window AUC from 0.713 to 0.945--0.964, with PyTorch--TensorRT probability parity within $6.9\times 10^{-4}$. A 34-model cross-hardware compression study across RTX~3090, RTX~3050 (6~GB), and Jetson AGX Orin (64~GB, \texttt{MODE\_50W}) reveals that at batch size 1, mixed-precision INT8 Q/DQ reformat overhead slows lightweight detectors relative to dense FP16, while CUDA Graph replay exposes $1.42\times$--$1.80\times$ true GPU speedups masked by CPU kernel-launch floors, achieving 5.31--6.84~ms combined pure-GPU latency (146--188~FPS) on AGX Orin. Replayed end-to-end on 24 held-out raw recordings, the pipeline catches 98.6\% (140/142) and 95.2\% (40/42) of violent events while blocking 100\% (22/22) of non-weapon confuser detections (0/10 confuser takes alarmed). Evaluation is currently bounded to a single indoor room, primary actor, and primary bladed weapon; cross-domain generalization and knife-in-hand normal false alarms (1.07--1.56~FA/min) remain open challenges.
+Deploying automated bladed-weapon assault detection on edge surveillance hardware requires balancing four competing constraints: low idle compute and memory footprint, resistance to visually similar handheld confusers (phones, pens, wallets, remotes), accurate recognition of violent kinematics under real camera geometry, and low-latency batch-1 execution on resource-constrained GPUs. We present a real-time, three-stage hierarchical vision pipeline compiled in TensorRT FP16 at $384\times 640$ resolution, together with a systematic empirical study of what worked---and what failed---across 11 months of systems engineering, data-centric auditing, and multi-hardware compression. While idle, Stage~1 scans live video at 3~FPS using a \texttt{YOLO26x}-distilled \texttt{YOLO26n} weapon detector trained with an explicit \texttt{phone} confuser class, post-distillation non-maximum suppression ($\text{IoU}=0.50$), and a hybrid out-of-fold / gradient-alignment training audit. Two lightweight spatiotemporal plausibility gates---a per-track 3-hit \texttt{WeaponMotionGate} and a torso-scale-invariant \texttt{weapon\_in\_hand} proximity filter---trigger 30~FPS Stage~2a pose tracking (\texttt{YOLO26n-pose} + ByteTrack) and Stage~2b action classification (a 3-model ensemble of two 598k-parameter \texttt{PoseConv3D} networks and \texttt{ST-GCN}) over an in-memory hybrid TurboJPEG ring buffer that cuts 40-second 1080p frame-buffer RAM by 97.5\% (7,464~MB to 188.5~MB). Across 358 real recordings, frame-exact temporal relabeling and boundary-aware sampling raise unseen Stage~2b window AUC from 0.713 to 0.945--0.964, with PyTorch--TensorRT probability parity within $6.9\times 10^{-4}$, whereas synthetic 3D skeletons and OpenSim 8-yaw re-filming fail to bridge real normal kinematics. A 34-model cross-hardware compression study across RTX~3090, RTX~3050 (6~GB), and Jetson AGX Orin (64~GB, \texttt{MODE\_50W}) reveals that at batch size~1, mixed-precision INT8 Q/DQ reformat overhead slows lightweight detectors relative to dense FP16, while CUDA Graph replay exposes $1.42\times$--$1.80\times$ true GPU speedups masked by CPU kernel-launch floors, achieving 5.31--6.84~ms combined pure-GPU latency (146--188~FPS) on AGX Orin. Replayed end-to-end on 24 held-out raw recordings, the pipeline catches 98.6\% (140/142) and 95.2\% (40/42) of violent events while blocking 100\% (22/22) of non-weapon confuser detections (0/10 confuser takes alarmed). Evaluation is currently bounded to a single indoor room, primary actor, and primary bladed weapon; cross-domain generalization and knife-in-hand normal false alarms (1.07--1.56~FA/min) remain open challenges.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -37,7 +36,7 @@ Edge AI, video surveillance, bladed-weapon detection, skeleton-based action reco
 \label{sec:intro}
 % =============================================================================
 
-Automated detection of bladed-weapon assaults in live closed-circuit television (CCTV) streams is a demanding edge-computing problem. Unlike offline action classification on curated web clips, a practical edge surveillance monitor must operate continuously under tight memory and thermal budgets while rejecting everyday handheld objects and benign arm motions. Four practical failure modes repeatedly undermine naive single-stage or continuous multi-stage designs:
+\IEEEPARstart{A}{utomated} detection of bladed-weapon assaults in live closed-circuit television (CCTV) streams is a demanding edge-computing problem. Unlike offline action classification on curated web clips, a practical edge surveillance monitor must operate continuously under tight memory and thermal budgets while rejecting everyday handheld objects and benign arm motions. Four practical failure modes repeatedly undermine naive single-stage or continuous multi-stage designs:
 
 \begin{enumerate}
     \item \textbf{Continuous Idle Overhead and Memory Pressure:} Running 30~FPS pose estimation and 3D spatiotemporal action recognition continuously wastes GPU capacity when no weapon is present. Meanwhile, retaining 40 seconds of raw 1080p BGR frames (1,200 frames) for temporal lookback consumes 7.46~GB of host RAM, exceeding the unified memory budget of entry-level edge boards.
@@ -52,7 +51,7 @@ To address these challenges jointly, we design, audit, compress, and benchmark a
     \item \textbf{Event-Triggered Three-Stage Architecture with Spatiotemporal Plausibility Gates:} We combine a 3~FPS weapon scanner, an asynchronous hybrid hot-ring TurboJPEG buffer ($-97.5\%$ RAM), a per-track 3-hit \texttt{WeaponMotionGate}, a torso-normalized \texttt{weapon\_in\_hand} filter, and an on-demand 30~FPS pose-tracking and 3-model biomechanical action ensemble. On 10 held-out confuser takes (phones, pens, wallets, remotes), per-track 3-hit gating blocks 22/22 (100\%) Stage~1 false detections before Stage~2a ever executes, reducing confuser alarms from 3 episodes to 0 with zero loss in real knife event catch (98.6\% on \texttt{test14}, 95.2\% on \texttt{test31}).
     \item \textbf{Data-Centric Auditing and Frame-Exact Relabeling:} For Stage~1, a take-grouped 2-fold out-of-fold, Detect-head TracIn~\cite{pruthi2020tracin}, and P3/P4 feature-outlier triage pipeline cuts manual inspection by 81.2\% while uncovering 77 frame-level corruptions, 41 mislabeled phone-as-knife boxes, and 730 cart-shadow false positives. For Stage~2, frame-exact \texttt{[clear\_start, violent\_end]} relabeling of 358 real recordings (853 violent events) with two-pass model cross-checking raises unseen window AUC from 0.713 (\texttt{sim3}) to 0.945--0.964 (\texttt{relabel\_v1}) and cuts pre-onset false-positive rates from 0.250--0.688 to 0.125--0.146.
     \item \textbf{Empirical 34-Model Ampere Compression Benchmark:} Across RTX~3090, RTX~3050 (6~GB), and Jetson AGX Orin (64~GB, \texttt{MODE\_50W}), we compare FP16, ModelOpt mixed-precision INT8 PTQ/QAD, DepGraph isomorphic pruning~\cite{fang2023depgraph,fang2024isomorphic}, and super-teacher distillation (\texttt{YOLO26x} $\to$ \texttt{YOLO26n}) under both standard execution and CUDA Graphs. We prove via a compute-bound \texttt{YOLO26x} control ($2.42\times$ INT8, $2.85\times$ pruning) that lightweight batch-1 models are launch- and Q/DQ-reformat-bound, establishing dense FP16 super-teacher distillation as the Pareto-optimal edge baseline (5.31--6.84~ms combined pure-GPU latency on AGX Orin).
-    \item \textbf{Candid Failure-Mode Documentation:} We report negative results alongside gains---including why 23 stride-4 P2-head attempts, synthetic 3D skeletons, OpenSim 8-yaw re-filming, Stage~2a pose INT8 PTQ, and \texttt{YOLO26n} channel pruning failed---and document the exact root causes of four subtle production bugs (Ultralytics 8.4.9 optimizer regression, KD \texttt{one2one} duplicate boxes, double skeleton normalization, and contaminated RMD background covariance).
+    \item \textbf{Comprehensive Negative-Result Documentation:} We report quantitative evidence for every rejected approach---including MLLM/open-vocabulary detectors (\texttt{Sa2VA-7B}, \texttt{Grounding DINO 1.5}), 23 stride-4 P2-head attempts, phone-only negative retraining, shorter 20--30-frame action windows, knife-box Stage~2 features, synthetic 3D skeletons, OpenSim 8-yaw re-filming, Stage~2a pose INT8 PTQ, and \texttt{YOLO26n} channel pruning---alongside four subtle production bugs (Ultralytics 8.4.9 optimizer regression, KD \texttt{one2one} duplicate boxes, double skeleton normalization, and contaminated RMD background covariance).
 \end{itemize}
 
 Code, benchmark harnesses, and technical reports are archived at \url{https://github.com/YuriSekaii/realtime-ai-violence-detection} (private lab recordings and trained weights omitted).
@@ -89,7 +88,7 @@ Noisy bounding boxes and coarse temporal clip boundaries disproportionately degr
 \label{sec:method}
 % =============================================================================
 
-Figure~\ref{fig:pipeline} illustrates the complete three-stage production architecture. Incoming 30~FPS camera frames enter a hybrid ring buffer while Stage~1 scans every 10th frame (3.0~FPS) during idle operation. Only when a tracked weapon detection passes motion confirmation does the pipeline arm Stage~2 for a 3.0~s active window, retroactively analyzing 50-frame sliding windows (\texttt{stride=10}, 1.67~s duration) at 30~FPS without losing pre-trigger wind-up motion.
+Figure~\ref{fig:pipeline} illustrates the complete three-stage production architecture, and Table~\ref{tab:sys_upgrades} summarizes the core systems engineering upgrades required for real-time 30~FPS edge operation. Incoming camera frames enter a hybrid ring buffer while Stage~1 scans every 10th frame (3.0~FPS) during idle operation. Only when a tracked weapon detection passes motion confirmation does the pipeline arm Stage~2 for a 3.0~s active window, retroactively analyzing 50-frame sliding windows (\texttt{stride=10}, 1.67~s duration) at 30~FPS without losing pre-trigger wind-up motion.
 
 \begin{figure*}[t]
     \centering
@@ -98,16 +97,35 @@ Figure~\ref{fig:pipeline} illustrates the complete three-stage production archit
     \label{fig:pipeline}
 \end{figure*}
 
+\begin{table*}[t]
+\centering
+\caption{Core Real-Time Systems Engineering Upgrades (Before vs.\ After Deployment Fixes)}
+\label{tab:sys_upgrades}
+\footnotesize
+\setlength{\tabcolsep}{6pt}
+\begin{tabular}{@{}p{3.0cm}p{4.3cm}p{4.7cm}p{4.2cm}@{}}
+\toprule
+\textbf{Subsystem} & \textbf{Bottleneck / Before} & \textbf{Implemented Solution} & \textbf{Measured Impact} \\
+\midrule
+Circular Frame Buffer & 1,200 raw 1080p frames (7,464~MB RAM; 1,055~MB at 480p) & 64-frame hot raw ring + async SIMD TurboJPEG ($Q=85$, $+0.88$~ms ingest) & \textbf{188.5~MB} ($-97.5\%$ RAM, $39.6\times$), $1.00000$ embedding parity \\
+Pose Sliding Window & Re-running pose on all 50 frames every stride-10 step & Per-frame \texttt{FrameItem.skeleton} cache + strided catch-up ($\text{lag} > 15$) & \textbf{80\% pose reuse} (40/50 frames), $163 \to 0$ dropped frames, lag $25/73 \to 0/5$ \\
+Multi-Person Tracker & Default BoT-SORT (34.0~ms/frame in-pipeline) \& naive indexing & Explicit ByteTrack threat-actor locking (\texttt{stage2a\_pose\_tracker.py}) & \textbf{11.5~ms/frame} ($-66\%$ pose latency), ID swaps $15 \to 0$ \\
+Camera \& Live UI & Camera scan 10--12~s, GUI freeze 3.5~s, OpenCV 15.1~FPS (\texttt{waitKey} 15~ms) & Background hot-swap scan + \texttt{timeBeginPeriod(1)} + ROI blending & Discovery \textbf{0.14~s}, GUI freeze \textbf{0~s}, display \textbf{30.0~FPS} (\texttt{waitKey} 1.64~ms) \\
+Weapon Gates & Single-frame static FPs \& off-hand boxes armed Stage~2 & Per-track 3-hit \texttt{WeaponMotionGate} + \texttt{weapon\_in\_hand} ($\le 0.5$ torso) & \textbf{100\% (22/22)} confuser hits blocked; \textbf{0/2,181} false drops on held knives \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
 \subsection{Hybrid Hot-Ring TurboJPEG Frame Buffer}
 \label{sec:buffer}
-Storing 1,200 raw $1920\times 1080\times 3$ \texttt{uint8} frames for 40~s of lookback requires 7,464~MB of RAM. Our thread-safe circular buffer (\texttt{src/pipeline\_buffer.py}) splits storage into two tiers: (i) a \emph{64-frame uncompressed hot window} ($\approx 2.13$~s at 30~FPS), guaranteeing zero-copy $0.0$~ms raw-frame retrieval for live Stage~2a 50-frame windows, and (ii) \emph{asynchronous cold storage}, where a background daemon compresses aged frames via SIMD \texttt{libjpeg-turbo} ($Q=85$, $+0.88$~ms ingest) and evicts raw NumPy arrays. This reduces 40~s 1080p host RAM by 97.5\% (7,464~MB $\to$ 188.5~MB, $39.6\times$ compression; $<50$~MB at 480p) while preserving exact $1.00000$ downstream embedding parity. Each \texttt{FrameItem} also caches extracted keypoints (\texttt{FrameItem.skeleton}), eliminating redundant Stage~2a pose inference across 80\% (40/50) of overlapping frames per stride-10 window.
+Storing 1,200 raw $1920\times 1080\times 3$ \texttt{uint8} frames for 40~s of lookback requires 7,464~MB of RAM. Our thread-safe circular buffer (\texttt{src/pipeline\_buffer.py}) splits storage into two tiers: (i) a \emph{64-frame uncompressed hot window} ($\approx 2.13$~s at 30~FPS), guaranteeing zero-copy $0.0$~ms raw-frame retrieval for live Stage~2a 50-frame windows, and (ii) \emph{asynchronous cold storage}, where a background daemon compresses aged frames via SIMD \texttt{libjpeg-turbo} ($Q=85$, $+0.88$~ms ingest) and evicts raw NumPy arrays. This reduces 40~s 1080p host RAM by 97.5\% (7,464~MB $\to$ 188.5~MB, $39.6\times$ compression; $<50$~MB at 480p) while preserving exact $1.00000$ downstream embedding parity. Each \texttt{FrameItem} caches extracted keypoints (\texttt{FrameItem.skeleton}), eliminating redundant Stage~2a pose inference across 80\% (40/50) of overlapping frames per stride-10 window.
 
 \subsection{Stage 1: Explicit-Confuser Weapon Detection and Super-Teacher Distillation}
 \label{sec:stage1}
 Stage~1 executes a \texttt{YOLO26x}-distilled \texttt{YOLO26n} detector at rectangular $384\times 640$ input resolution (40\% fewer pixels than $640\times 640$, matching 16:9 CCTV geometry).
 
 \paragraph{Explicit Confuser Schema and Post-KD NMS}
-To prevent phone hard negatives from suppressing shared hand-grip features under unmodulated BCE loss, Stage~1 is trained on three classes: \texttt{0:~hand\_grip\_knife}, \texttt{1:~knife}, and \texttt{2:~phone}. At inference time, \texttt{filter\_knife\_boxes()} retains only \texttt{knife} predictions above $\tau_{\text{conf}} = 0.22$ and discards \texttt{phone} boxes at negligible CPU cost. Critically, although \texttt{YOLO26} is natively NMS-free via its \texttt{one2one} head, we discovered that distilling the \texttt{one2one} branch weakens duplicate suppression (producing 127--167 duplicate boxes on matched blades); applying pixel-space \texttt{torchvision.ops.nms} with $\text{IoU}=0.50$ restores clean single-box detections without extra training.
+To prevent phone hard negatives from suppressing shared hand-grip features under unmodulated BCE loss, Stage~1 is trained on three classes: \texttt{0:~hand\_grip\_knife}, \texttt{1:~knife}, and \texttt{2:~phone}. At inference time, \texttt{filter\_knife\_boxes()} retains only \texttt{knife} predictions above $\tau_{\text{conf}} = 0.22$ and discards \texttt{phone} boxes at negligible CPU cost. Critically, although \texttt{YOLO26} is natively NMS-free via its \texttt{one2one} head, distilling the \texttt{one2one} branch weakens duplicate suppression (producing 127--167 duplicate boxes on matched blades); applying pixel-space \texttt{torchvision.ops.nms} with $\text{IoU}=0.50$ restores clean single-box detections without extra training.
 
 \paragraph{CrossKD + Object-Scale-Aware (OSA) Super-Teacher Distillation}
 We distill from a 58.8M-parameter \texttt{YOLO26x} teacher into the 2.51M-parameter \texttt{YOLO26n} student ($-74.5\%$ MACs vs.\ \texttt{YOLO26s}, $6.71\text{G}\to 1.71\text{G}$) using training-only $1\times 1$ convolutional neck adapters mapping student P3/P4/P5 channels $[64,128,256]$ to teacher channels $[384,768,768]$. The total training objective combines ground-truth \texttt{E2ELoss} ($\mathcal{L}_{\text{sup}}$, over both \texttt{one2many} and \texttt{one2one} heads), direct head distillation ($\mathcal{L}_{\text{kd}}$), CrossKD~\cite{wang2024crosskd} ($\mathcal{L}_{\text{cross}}$, routing adapted student neck features through the frozen teacher head with Quality Focal Loss + teacher-weighted GIoU/Smooth-L1), and Object-Scale-Aware (OSA) inverse-area neck feature MSE:
@@ -140,7 +158,7 @@ with $d_{\max} = 6.0$ box diagonals. Unmatched boxes spawn a new track (\texttt{
     \item If $m_{\text{step}} < m_{\min}$ and $m_{\text{anc}} < m_{\min}$, the track's static counter $r_j$ increments; once $r_j \ge N_{\text{stat}}=3$, the verdict is \texttt{static} (ignored completely), else \texttt{still} (extends an already-open Stage~2 window only).
     \item Otherwise, $r_j \leftarrow 1$ and $\mathbf{c}_j^{\text{anc}} \leftarrow \mathbf{c}_k$. If total track hits $h_j \ge N_{\text{arm}} = 3$, the verdict is \texttt{moving}, which arms/extends Stage~2 for 3.0~s; if $h_j < 3$, the verdict is \texttt{unconfirmed} (extends an open window only, never arms from idle).
 \end{itemize}
-Crucially, per-track matching prevents two alternating static objects or distant 2-frame confuser flickers from breaking static streaks or spuriously arming Stage~2, while waiting for the 3rd confirming hit ($\approx 0.67$~s at 3~FPS) loses zero motion history because Stage~2a always pulls the preceding 50 frames from the ring buffer.
+Per-track matching prevents two alternating static objects or distant 2-frame confuser flickers from breaking static streaks or spuriously arming Stage~2, while waiting for the 3rd confirming hit ($\approx 0.67$~s at 3~FPS) loses zero motion history because Stage~2a always pulls the preceding 50 frames from the ring buffer.
 
 \paragraph{Scale-Invariant \texttt{weapon\_in\_hand} Gate (Before Stage~2b)}
 For every non-\texttt{static} Stage~1 detection inside a 50-frame clip where Stage~2a detected the threat actor, we compute the Euclidean distance from the nearest visible wrist keypoint $\mathbf{w}\in\{\mathbf{p}_9, \mathbf{p}_{10}\}$ to box $b$ ($0$ if inside $b$), normalized by torso length $L_{\text{torso}}$:
@@ -194,32 +212,31 @@ Coarse 1.7~s wrist-speed cuts and 30-frame \texttt{GUARD} exclusions previously 
 \subsection{Datasets and Zero-Leakage Evaluation Protocol}
 Table~\ref{tab:datasets} summarizes all disk-verified datasets used across Stage~1 and Stage~2. Two strict zero-leakage invariants are enforced programmatically across all training, calibration, and quantization scripts: (1) \texttt{Ground\_Truth\_Dataset} (715 images) and \texttt{Ground\_Truth\_Dataset\_v2} (625 images) are strictly external Stage~1 test sets and are never used in training or INT8 calibration; (2) October~31 Take~002 (\texttt{test31}, 3.62~min, 42 relabeled violent events) and November~14 held-out takes (\texttt{test14}, 12 takes, 14.40~min, 142 events; \texttt{test\_confuser}, 10 takes, 6.99~min, 0 knife threats) are strictly held out from Stage~2 training and calibration. All Stage~2 thresholds are fit solely on the disjoint \texttt{cal} split.
 
-\begin{table}[t]
+\begin{table*}[t]
 \centering
-\caption{Disk-Verified Dataset Inventory and Split Roles}
+\caption{Disk-Verified Dataset Inventory and Zero-Leakage Split Roles}
 \label{tab:datasets}
-\scriptsize
-\setlength{\tabcolsep}{3pt}
-\resizebox{\columnwidth}{!}{%
-\begin{tabular}{@{}lll@{}}
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\begin{tabularx}{\textwidth}{@{}p{4.0cm}Xp{5.1cm}@{}}
 \toprule
-\textbf{Dataset / Split} & \textbf{Volume \& Composition} & \textbf{Role} \\
+\textbf{Dataset / Path} & \textbf{Volume \& Composition} & \textbf{Pipeline Role (Leakage-Guarded)} \\
 \midrule
-\texttt{Ground\_Truth\_Dataset} & 715 imgs (Coat/NoCoat/OOD), 240 boxes & S1 legacy ext.\ test \\
-\texttt{Ground\_Truth\_Dataset\_v2} & 625 imgs, 342 eye-audited knife boxes & S1 clean ext.\ test \\
-\texttt{lab\_gt\_clean} & 4,395 train / 350 val imgs (3 classes) & S1 train \& calib \\
-\texttt{lab\_stage1\_gt} & 3,291 train / 2,842 test; 1,437 knives & S1 lab visibility test \\
+\texttt{Ground\_Truth\_Dataset/} & 715 images (\texttt{With\_Coat}, \texttt{Without\_Coat}, \texttt{OOD}), 240 original auto-labels & Stage~1 legacy external test (never trained) \\
+\texttt{Ground\_Truth\_Dataset\_v2/} & 625 images, 506 label files (342 eye-audited knife boxes) & Stage~1 cleaned external test (never trained) \\
+\texttt{lab\_gt\_clean/} & 4,395 train images (2,328 pos / 2,067 neg), 350 val images (3 classes) & Stage~1 clean training \& INT8 calibration \\
+\texttt{lab\_stage1\_gt/} & 3,291 train / 2,842 test frames; 1,437 knives (925 clear, 209 blur, 294 hidden) & Stage~1 lab visibility-target benchmark \\
 \midrule
-\texttt{Cut-Down/Stab/Thrust} & 118 short clips (47/28/43) & S2 \texttt{train} \\
-\texttt{Validate} (Coat/NoCoat/OOD) & 148 matched clips (104 att, 44 OOD) & S2 \texttt{train} (in \texttt{relabel\_v1}) \\
-\texttt{lab\_2026-11-05} & 30 raw \texttt{.avi} takes (288 events) & S2 \texttt{train} \& \texttt{cal} \\
-\texttt{lab\_2026-11-14} & 57 raw \texttt{.avi} takes (292 events) & S2 \texttt{train/cal/test14/conf} \\
-\texttt{lab\_2026-10-31} (Take 002) & 3.62~min raw \texttt{.avi} (42 events) & S2 \texttt{test31} (held-out) \\
-\texttt{intervals.csv} (Total) & 358 real items: 853 events, 76 norm & Frame-exact S2 GT \\
+\texttt{Cut-Down/Stab/Thrust} & 47 / 28 / 43 = 118 short clips + pose XMLs & Stage~2 \texttt{train} \\
+\texttt{Validate/} & 148 matched clips (104 attack + 44 OOD) & Stage~2 initial Val; \texttt{train} in \texttt{relabel\_v1} \\
+\texttt{Simulated/}, \texttt{exp\_H\_all/} & 9,900--13,200 synthetic 3D clips (\texttt{sim}, \texttt{sim3}) & Simulator ablations (excluded in \texttt{relabel\_v1}) \\
+\texttt{lab\_recordings/2026-11-05/} & 30 raw \texttt{.avi} takes (288 relabeled violent events, 504 auto-cut clips) & Stage~2 \texttt{train} \& \texttt{cal} \\
+\texttt{lab\_recordings/2026-11-14/} & 57 raw \texttt{.avi} takes (6 tr-att, 29 tr-norm, 12 \texttt{test14}, 10 \texttt{confuser}; 292 ev.) & Stage~2 \texttt{train}, \texttt{cal}, \texttt{test14}, \texttt{test\_confuser} \\
+\texttt{lab\_recordings/2026-10-31/} & Take~001 (floor markers) + Take~002 (3.62~min, 42 relabeled events) & Stage~2 \texttt{test31} held-out test (never trained) \\
+\texttt{stage2\_relabel/intervals.csv} & \textbf{358 real items}: \textbf{853 violent events} (692 knife, 89 object, 72 lookalike) + 76 norm & Frame-exact Stage~2 ground truth (\texttt{relabel\_v1}) \\
 \bottomrule
-\end{tabular}%
-}
-\end{table}
+\end{tabularx}
+\end{table*}
 
 \subsection{Multi-Hardware Benchmark Testbed}
 We evaluate training, accuracy, and TensorRT execution across three real Ampere platforms:
@@ -234,53 +251,137 @@ We evaluate training, accuracy, and TensorRT execution across three real Ampere 
 \label{sec:results}
 % =============================================================================
 
-\subsection{Stage 1: Architecture Search, Root-Cause Fixes, and Label Audit}
+\subsection{Stage 1: Paradigm Search, Root-Cause Fixes, and Label Audit}
 \label{sec:res_stage1}
 
 \paragraph{Architecture Search and Rejected Alternatives}
-Before adopting \texttt{YOLO26}, we evaluated five alternative Stage~1 paradigms on the 715-image \texttt{Ground\_Truth\_Dataset} ($\text{IoU}=0.20$): \texttt{Sa2VA-7B} MLLM+SAM-2 (35.3\% F1, 1,911~ms, 16~GB VRAM), \texttt{Grounding DINO 1.5} (30.5\% F1, 154~FP, 186~ms), \texttt{DINOv2} hand-contact gating (84.1\% F1, 33.9~ms), monocular depth filtering (86.1\% F1, 113~ms), and greedy NMS vs.\ NMS-free decoding (82.3\% vs.\ 86.9\% F1 @640, $+130\%$ FP). Furthermore, 23 attempts to add a stride-4 P2 detection head stalled at 5.0--80.9\% F1 (+73\% FLOPs) because \texttt{YOLO26} removes DFL (\texttt{reg\_max=1}), causing a 64-vs-4 channel regression mismatch with standard \texttt{reg\_max=16} P2 configurations.
+Before adopting \texttt{YOLO26}, we benchmarked six alternative Stage~1 paradigms on the 715-image \texttt{Ground\_Truth\_Dataset} ($\text{IoU}=0.20$), summarized in Table~\ref{tab:s1_paradigms} and Fig.~\ref{fig:neg_abl}(a). Large multimodal and open-vocabulary detectors (\texttt{Sa2VA-7B} MLLM+SAM-2 and \texttt{Grounding DINO 1.5}) suffered severe domain gaps on small CCTV blades (30.5--35.3\% F1) at $14\times$--$148\times$ higher latency. Adding a \texttt{DINOv2} hand-contact guard cut OOD false positives by 84\% but increased latency to 33.9~ms, while monocular depth filtering required 113~ms. Replacing NMS-free decoding with greedy NMS more than doubled false alarms ($23\to 53$, $+130\%$). Finally, 23 attempts to add a stride-4 P2 head stalled at 5.0--80.9\% F1 ($+73\%$ FLOPs) because \texttt{YOLO26} removes DFL (\texttt{reg\_max=1}), causing a 64-vs-4 channel regression mismatch with standard \texttt{reg\_max=16} P2 configurations.
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.95\textwidth]{figures/fig_negative_ablations.pdf}
+    \caption{Quantitative summary of rejected vs.\ promoted approaches. (a) Stage~1 paradigm search on the 715-image test set: open-vocabulary/MLLM detectors and depth/DINOv2 add-ons fail real-time 30~FPS budgets or accuracy targets compared to \texttt{YOLO26}. (b) Stage~2 negative vs.\ positive ablations on held-out Take~002 (\texttt{test31}): OpenSim 8-yaw re-filming, contaminated RMD statistics, short 20-frame windows, and synthetic \texttt{sim3} clips all underperform real frame-exact relabeling (\texttt{relabel\_v1}).}
+    \label{fig:neg_abl}
+\end{figure*}
+
+\begin{table*}[t]
+\centering
+\caption{Stage 1 Architecture and Paradigm Ablation (715-Image \texttt{Ground\_Truth\_Dataset}, $\text{IoU}=0.20$, RTX~3090)}
+\label{tab:s1_paradigms}
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabularx}{\textwidth}{@{}llcccccX@{}}
+\toprule
+\textbf{Ver.} & \textbf{Method / Paradigm} & \textbf{F1 (\%)} & \textbf{P (\%)} & \textbf{R (\%)} & \textbf{FP} & \textbf{Latency} & \textbf{Outcome} \\
+\midrule
+v4.00 & \texttt{YOLO26s} (@0.45, $640\times 640$, NMS-free) & \textbf{86.9} & \textbf{89.8} & 84.2 & \textbf{23} & \textbf{12.9 ms} & \textbf{Kept} \\
+v4.10 & \texttt{Sa2VA-7B} MLLM + SAM-2 ($\sim 75$ imgs) & 35.3 & 54.5 & 26.1 & 5 & 1,911 ms (16~GB) & Rejected ($148\times$ slower) \\
+v4.20 & \texttt{Grounding DINO 1.5} & 30.5 & 31.6 & 29.6 & 154 & 186 ms & Rejected (domain gap) \\
+v4.30 & \texttt{YOLO26s} + \texttt{DINOv2} Hand-Contact Guard & 84.1 & 82.4 & 85.8 & 44 & 33.9 ms & Ablation only ($-84\%$ OOD) \\
+v4.40 & \texttt{YOLO26s} + Monocular Depth Filter & 86.1 & 83.3 & \textbf{89.2} & 43 & 113 ms & Rejected (too slow) \\
+v4.50 & \texttt{YOLO26s} + Greedy NMS (vs.\ NMS-free) & 82.3 & 79.5 & 85.4 & 53 & 12.5 ms & Rejected ($+130\%$ FP) \\
+P2 & \texttt{YOLO26s-P2} (23 attempts, stride-4) & 5.0--80.9 & --- & --- & --- & 19.3 ms ($+73\%$) & Rejected (\texttt{reg\_max} 1 vs.\ 16) \\
+\bottomrule
+\end{tabularx}
+\end{table*}
 
 \paragraph{Four Hidden Live-Camera Root Causes}
 Deploying the initial 640-trained detector on the live lab camera exposed four root causes:
 \begin{enumerate}
-    \item \textbf{Phone-Negative Collapse:} The shipped detector flagged phones in 19--61\% of frames; adding phones as unlabeled negatives collapsed GT recall ($74.2\% \to 37.5\%$). Modeling \texttt{phone} as class~2 eliminated collapse and cut Phone~050 false alarms to 1.80\%.
-    \item \textbf{Scale-Factor Memorization ($384\times 640$ vs.\ $640\times 640$):} Sweeping input resolutions on $2560\times 1600$ GT images proved all exact $0.25\times$ shrink factors ($400\times 640$ to $640\times 640$) reached 86.1--86.9\% F1, while $0.24\times$ ($384\times 640$) fell to 76.4\% and larger $768\times 1280$ fell to 64.3\%. Because the 16:9 lab camera showed no scale-factor artifact, native $384\times 640$ TensorRT deployment was retained ($-40\%$ pixel compute).
+    \item \textbf{Phone-Negative Collapse (Table~\ref{tab:phone_collapse}):} The shipped detector flagged phones in 19--61\% of frames. Retraining with phone frames as unlabeled background negatives reduced phone FPs to 0--5\%, but collapsed GT recall from $74.2\% \to 37.5\%$ (phone-only) and $52.5\%$ (with lab knives) because BCE pushed shared hand-grip features toward zero; no confidence threshold recovered recall ($65.4\%$ even at $\text{conf}=0.15$). Modeling \texttt{phone} as explicit class~2 eliminated collapse and cut Phone~050 false alarms to 1.80\%.
+    \item \textbf{Scale-Factor Memorization ($384\times 640$ vs.\ $640\times 640$):} Sweeping input sizes on $2560\times 1600$ GT images proved all exact $0.25\times$ shrink factors ($400\times 640$, $416\times 640$, $480\times 640$, $640\times 640$) reached 86.1--86.9\% F1, while $0.24\times$ ($384\times 640$) dropped to 76.4\% and larger $768\times 1280$ fell to 64.3\%. Because the 16:9 lab camera showed no scale-factor artifact, native $384\times 640$ TensorRT deployment was retained ($-40\%$ pixel compute).
     \item \textbf{Ultralytics 8.4.9 Optimizer Regression \& Unused Teacher:} Auditing the initial training script revealed that the teacher was loaded but never included in the loss, while upgrading from Ultralytics 8.4.6 to 8.4.9 silently changed \texttt{optimizer=auto} from \texttt{MuSGD(lr=0.002)} to \texttt{AdamW}/\texttt{MuSGD(lr=0.01)}, losing $\sim 25$ recall points. Pinning 8.4.6 + \texttt{MuSGD(lr=0.002)} reproduced baseline curves to 5 decimals across 127 epochs.
     \item \textbf{KD \texttt{one2one} Duplicate-Box Bug:} Distilling \texttt{YOLO26}'s \texttt{one2one} head weakened NMS-free suppression; adding \texttt{nms\_iou=0.50} jumped \texttt{kdgtNL} lab recall from 79.1\% to 85.0\% at 90.3\% precision.
 \end{enumerate}
 
-\paragraph{Hybrid Training Audit and Model Progression}
-On the 1,437 visibility-split lab knives (925 clear, 209 blurred, 294 hidden, 9 unsure), our hybrid OOF + TracIn + RoI k-NN audit surfaced 77 frame-level corruptions (25 \texttt{wrong\_pos}, 22 \texttt{bad\_box}, 30 \texttt{missed\_knife}) and 41 handheld phone boxes mislabeled as \texttt{knife} across takes \texttt{006/007/009} (plus 730 white-cart shadow FPs during test labeling). Table~\ref{tab:stage1_prog} tracks Stage~1 progression: cleaning \texttt{lab\_gt\_clean} lifted \texttt{kdgtclean} (\texttt{YOLO26s}) to 92.4\% clear lab recall and 95.8\% fast-hand precision, while distilling down to \texttt{stage1\_yolo26n\_kd26x\_fp16} (\texttt{@0.22}) achieved the highest overall GT F1 (\textbf{74.91\%}, 18~OOD FP vs.\ 52 for \texttt{26s}) and highest raw Lab Knife Mean (\textbf{40.84\%}, 1.80\% Phone~050 FA) at $-74.5\%$ MACs.
-
 \begin{table}[t]
 \centering
-\caption{Stage 1 Detector Progression at $384\times 640$ (NMS $\text{IoU}=0.50$)}
-\label{tab:stage1_prog}
+\caption{Negative Result: Phone Background-Negative Collapse vs.\ Explicit \texttt{phone} Class}
+\label{tab:phone_collapse}
 \scriptsize
-\setlength{\tabcolsep}{2.5pt}
-\resizebox{\columnwidth}{!}{%
+\setlength{\tabcolsep}{3.5pt}
 \begin{tabular}{@{}lcccc@{}}
 \toprule
-\textbf{Stage 1 Model (@conf)} & \textbf{Lab Clear R} & \textbf{Lab Fast P} & \textbf{GTv2 P/R} & \textbf{Orig GT P/R/F1} \\
+\textbf{Training Strategy (@conf)} & \textbf{Phone FA} & \textbf{GT R} & \textbf{GT F1} & \textbf{OOD FP} \\
 \midrule
-Shipped \texttt{26s} (@0.20/0.25) & 84.1\% & 91.1\% & 80.3 / 65.5 & 69.6 / 83.8 / 76.0 \\
-\texttt{labgtL} plain \texttt{26s} (@0.10) & 90.3\% & 93.9\% & --- & --- \\
-\texttt{kdgtNL} KD \texttt{26s} (@0.20) & 91.9\% & \textbf{95.8\%} & \textbf{85.6} / 76.6 & --- \\
-\texttt{kdgtclean} KD \texttt{26s} (@0.20) & \textbf{92.4\%} & \textbf{95.8\%} & 78.2 / \textbf{81.6} & 56.4 / \textbf{89.6} / 69.2 \\
-\textbf{\texttt{26n kd26x} FP16 (@0.22)*} & ---\textsuperscript{$\dagger$} & ---\textsuperscript{$\dagger$} & --- & \textbf{67.2} / 84.6 / \textbf{74.9} \\
+Shipped \texttt{26s} (@0.45) & 19--61\% & 74.2\% & \textbf{76.4\%} & 19 \\
+Phone bg neg.\ only (@0.45) & 0\% & 37.5\% & 53.4\% & 2 \\
+Phone bg neg.\ + knives (@0.45) & 0--5\% & 52.5\% & 66.5\% & 3 \\
+Phone bg neg.\ + knives (@0.15) & 1--7\% & 65.4\% & --- & 17 \\
+\textbf{Explicit \texttt{phone} (\texttt{26n} @0.22)} & \textbf{1.8\%} & \textbf{84.6\%} & 74.9\% & 18 \\
 \bottomrule
-\end{tabular}%
-}
-\vspace{2pt}
-\parbox{\columnwidth}{\scriptsize *Promoted baseline: 18 OOD FP (vs.\ 52 for \texttt{kdgtclean}), 1.80\% Phone~050 FA.\\
-$\dagger$Raw Lab Holdout Knife Mean: \textbf{40.84\%} (highest tested vs.\ 37.19\% \texttt{kdgtclean}).}
+\end{tabular}
 \end{table}
 
-\subsection{Stage 2: Live-Camera Failure Analysis and Frame-Exact Relabeling}
+\paragraph{Hybrid Training Audit and Lab Visibility-Split Progression}
+On the 4,418-image \texttt{lab\_gt/train.txt}, our take-grouped 2-fold OOF + Detect-head TracIn + P3/P4 RoI k-NN triage skipped 81.2\% (3,589) safe frames and surfaced 77 confirmed frame-level corruptions (25 \texttt{wrong\_pos}, 22 \texttt{bad\_box}, 30 \texttt{missed\_knife}) plus 730 white-cart shadow FPs in test labeling. Signal precision was highest for \texttt{pos\_multibox} (93.8\%, 15/16), \texttt{pos\_cropcls\_low} (25.0\%, 11/44), \texttt{pos\_unseen\_oof\_v2} (19.5\%, 25/128), \texttt{pos\_temporal\_spike} (18.8\%, 6/32), and \texttt{pos\_high\_oof\_loss} (18.6\%, 32/172). Crucially, the audit revealed a fundamental limitation of OOF/feature triage: because phone takes \texttt{006/007} (Fold~A) and \texttt{009} (Fold~B) had 41 edge-on phones systematically mislabeled as \texttt{knife} in \emph{both} folds, both OOF models agreed on the error, requiring take-level provenance inspection to catch and relabel them to class~2.
+
+Table~\ref{tab:stage1_prog} tracks Stage~1 performance across the 1,437 visibility-split lab knives (925 clear, 209 blurred, 294 hidden) and external GT sets. Cleaning \texttt{lab\_gt\_clean} improved every model: \texttt{kdgtclean} (\texttt{YOLO26s}) reached 92.4\% clear recall, 78.2\% hidden-knife recall ($+6.1$ pts), and 95.8\% fast-hand precision (100\% away-from-hand precision under \texttt{MATCH=cover}), while distilling down to \texttt{stage1\_yolo26n\_kd26x\_fp16} (\texttt{@0.22}) delivered the highest legacy GT F1 (\textbf{74.91\%}, 18~OOD FP vs.\ 52 for \texttt{kdgtclean}) and highest raw Lab Holdout Knife Mean (\textbf{40.84\%}, 1.80\% Phone~050 FA) at $-74.5\%$ MACs.
+
+\begin{table*}[t]
+\centering
+\caption{Stage 1 Visibility-Split Lab Targets (1,437 Knives: 925 Clear, 209 Blurred, 294 Hidden) and External GT Progression ($384\times 640$, NMS 0.50)}
+\label{tab:stage1_prog}
+\scriptsize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\textbf{Stage 1 Model (@conf)} & \textbf{Clear R} & \textbf{Blur / Hid.\ R} & \textbf{All Lab P / R} & \textbf{Fast-Hand P} & \textbf{GTv2 P / R} & \textbf{Orig GT P / R / F1} \\
+\midrule
+Shipped \texttt{26s} (@0.20 / @0.25) & 84.1\% & --- & 66.2\% / --- & 91.1\% & 80.3 / 65.5\% & 69.6 / 83.8 / 76.0\% \\
+\texttt{A labgt} plain \texttt{26s} (@0.20) & 87.7\% & 52.2 / 67.3\% & 94.4 / 77.9\% & 95.1\% & --- & --- \\
+\texttt{labgtcleanL} plain \texttt{26s} (@0.20) & 88.5\% & 56.9 / 68.0\% & \textbf{95.6} / 79.3\% & 94.2\% & 80.8 / 74.9\% & --- \\
+\texttt{teachergtcleanL} \texttt{26x} (@0.25) & 90.3\% & 53.6 / 68.7\% & \textbf{95.7} / 80.2\% & 93.8\% & \textbf{94.8} / 69.3\% & --- \\
+\texttt{kdgtNL} KD \texttt{26s} (old \texttt{lab\_gt}, @0.20) & 91.9\% & \textbf{60.8} / 72.1\% & \textbf{95.7} / 83.0\% & \textbf{95.8\%} & 85.6 / 76.6\% & --- \\
+\texttt{kdgtclean} KD \texttt{26s} (clean, @0.20) & \textbf{92.4\%} & \textbf{60.8} / \textbf{78.2\%} & 94.9 / \textbf{84.7\%} & \textbf{95.8\%} & 78.2 / \textbf{81.6\%} & 56.4 / \textbf{89.6} / 69.2\% \\
+\textbf{\texttt{stage1\_yolo26n\_kd26x} FP16 (@0.22)*} & ---\textsuperscript{$\dagger$} & ---\textsuperscript{$\dagger$} & ---\textsuperscript{$\dagger$} & ---\textsuperscript{$\dagger$} & --- & \textbf{67.2} / 84.6 / \textbf{74.9\%} \\
+\bottomrule
+\end{tabular}
+\vspace{2pt}
+\parbox{\textwidth}{\scriptsize *Promoted final Stage~1 baseline ($-74.5\%$ MACs vs.\ \texttt{26s}): 18 OOD FP (vs.\ 52 for \texttt{kdgtclean}), 1.80\% Phone~050 FA.\\
+$\dagger$On the continuous raw Lab Holdout benchmark, \texttt{stage1\_yolo26n\_kd26x} achieved \textbf{40.84\%} Knife Frame Mean---the highest of all tested models (vs.\ 37.19\% \texttt{kdgtclean}).}
+\end{table*}
+
+\subsection{Stage 2: Backbone Search, Negative Live Findings, and Frame-Exact Relabeling}
 \label{sec:res_stage2}
 
-\paragraph{Why Earlier Models Failed on Live CCTV}
-An early Staircase Cascade achieved 1.000 F1 on trimmed validation clips yet caught only 0/23 live attacks and 1/31 attacks on Take~002. Post-mortem diagnosis isolated four causes: (i) the legacy validation loader read only \texttt{Cut-Down} (omitting 39 Thrust and 32 Stab clips); (ii) 19,359 cascade thresholds were tuned on the validation set itself; (iii) normal clips were $360\times 640$ web videos while attacks were $2560\times 1600$ lab videos; and (iv) synthetic 3D skeletons (\texttt{sim3}) and 8-yaw OpenSim biomechanical re-filming failed to bridge real lab normal kinematics (OpenSim 8-yaw dropped Take~002 AUC from 0.413 to 0.330, while \texttt{sim3} collapsed to 0--2\% on \texttt{Validate}).
+\paragraph{Initial Backbone / OOD Search and Live-Camera Negative Findings}
+Table~\ref{tab:s2_neg} consolidates both our Phase~1--2 backbone/OOD search (initial 148-clip validation split) and our live-camera negative experiments (also plotted in Fig.~\ref{fig:neg_abl}(b)). On the initial split, RMD gating outperformed cosine k-NN, ViM, and ASH-B (reaching 0.917 F1, 0 missed, 6 FA), \texttt{PoseConv3D} achieved the highest precision (1 FP), \texttt{SkateFormer} overfit the small 297-clip training pool (0.788 F1), and downscaling \texttt{PoseConv3D} from 3.55M to 598k parameters (Tier~3) + RKD distillation improved coat-occlusion robustness (16/16 winter-coat attacks caught).
+
+However, deploying that early cascade (which reported 1.000 F1 on the legacy suite) onto the real lab camera caught only \textbf{0/23} live attacks and \textbf{1/31} attacks on Take~002. Systematic ablations isolated seven negative findings:
+\begin{enumerate}
+    \item \textbf{Validation Artifact:} The legacy loader read only \texttt{Cut-Down} (skipping 39 Thrust and 32 Stab clips; live-style scores were Thrust 16/39, Stab 26/32, Cut-Down 29/33), 19,359 thresholds were fit on those same 77 clips, and OOD clips were $360\times 640$ web videos vs.\ $2560\times 1600$ lab attacks.
+    \item \textbf{Contaminated RMD Reference:} Estimating the background Gaussian over \emph{all} training windows (72\% attacks) cancelled Mahalanobis distances (AUC $0.25$--$0.37$), whereas restricting $(\mu_0,\Sigma_0)$ to normal-only windows jumped AUC to $0.767$--$0.782$.
+    \item \textbf{Adding Stage~1 Knife Box to Stage~2 Input Did Not Help:} Feeding knife center, wrist offset, size, and visibility into Stage~2 changed Take~002 AUC from 0.820 (body only) to 0.835 (within 5-seed noise) because a held knife moves with the wrist during normal stretches as well as strikes.
+    \item \textbf{Shorter Windows Hurt Precision:} Shrinking the temporal window from 50 frames (AUC 0.792, 9.4/24 normal FA) to 30 frames (AUC 0.742, 16.4/24 FA) and 20 frames (AUC 0.685, 21.2/24 FA) sharply increased false alarms.
+    \item \textbf{Synthetic 3D Simulator (\texttt{sim3}) Did Not Generalize:} While \texttt{sim3} raised Take~002 catch to 15.3/31 @ 0 FA, it collapsed to 0--2\% on \texttt{Validate} and stalled at 0.713 AUC on \texttt{test14}.
+    \item \textbf{OpenSim 8-Yaw Re-Filming Failed Despite Bug-Free Code:} Fitting 1,250 original windows to the 3D Rajagopal body (median fit error $0.000$) and re-filming from 8 yaw angles passed self-tests (0.987--1.000 F1) and recognized 92.8\% of Nov~5 strikes as attacks, yet \emph{worsened} Take~002 attack-vs-normal AUC from $0.413 \to 0.363 \to 0.330$---proving the real bottleneck was missing in-room normal arm motions, not camera viewpoint.
+    \item \textbf{Coarse Speed Cuts Capped Low-FA Recall:} Adding real Nov~14 normal recordings jumped \texttt{test14} AUC from $0.611$ (\texttt{nov5}) $\to 0.761$ (\texttt{clips}) $\to 0.813$ (\texttt{all}), but coarse 1.7~s wrist-speed cuts and 30-frame \texttt{GUARD} exclusions capped recall at $\le 2$ FA to just 8/60 strikes.
+\end{enumerate}
+
+\begin{table*}[t]
+\centering
+\caption{Stage 2 Backbone Search (Phase 1--2) and Live-Camera Negative Ablations (What Did Not Work and Why)}
+\label{tab:s2_neg}
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabularx}{\textwidth}{@{}p{2.2cm}p{3.6cm}p{4.8cm}X@{}}
+\toprule
+\textbf{Experiment} & \textbf{Method / Variant} & \textbf{Measured Result} & \textbf{Engineering Conclusion} \\
+\midrule
+Backbone Search & \texttt{ST-GCN} + RMD vs.\ k-NN/ViM/ASH-B & \textbf{0.917 F1} (0 missed, 6 FA) on 148-clip Val & Background subtraction in RMD cancelled posture variance \\
+Backbone Search & \texttt{CTR-GCN} / \texttt{PoseConv3D} / \texttt{SkateFormer} & 0.901 / 0.867 (\textbf{1 FP}) / 0.788 F1 & \texttt{PoseConv3D} most precise; \texttt{SkateFormer} overfit 297 clips \\
+Downscale + RKD & \texttt{PoseConv3D Tier 3} (598k) + ST-GCN RKD & 0.886 F1; \textbf{16/16 (100\%)} winter-coat recall & Smaller 3D CNNs generalized better; 77.9\% cascade early exit \\
+\midrule
+Live Post-Mortem & Legacy 1.000 F1 suite on live CCTV & \textbf{0/23 live}, 1/31 Take~002 (AUC 0.55/0.74/0.49) & Cut-Down-only loader + test-tuned thresholds + web vs.\ lab split \\
+RMD Reference Bug & Background $\Sigma_0$ on all windows (72\% att) & Take~002 AUC \textbf{0.25--0.37} $\to$ 0.767--0.782 & Normal-only background Gaussian is mandatory for RMD \\
+Knife-Box Input & Append S1 knife box to S2 skeleton input & AUC 0.820 (body) vs.\ 0.835 (body+knife), 5 seeds & Within noise; knife moves with wrist during normal stretches too \\
+Window Length & 50f vs.\ 30f vs.\ 20f temporal windows & AUC \textbf{0.792} $\to$ 0.742 $\to$ \textbf{0.685} (FA $9.4\to 21.2$) & Shorter windows lose preparation/recovery context \\
+3D Simulator & \texttt{sim3} (7,180 synthetic clips) & Take~002 15.3/31 @ 0 FA; \texttt{Validate} \textbf{0--2\%} & Synthetic kinematics fail to match real CCTV pose dynamics \\
+OpenSim 8-Yaw & 1,250 windows re-filmed from 8 yaw angles & Self-F1 0.987--1.000; Take~002 AUC $0.413\to$\textbf{0.330} & Proved gap was missing real lab normal arm motions, not yaw \\
+\bottomrule
+\end{tabularx}
+\end{table*}
 
 \paragraph{Frame-Exact Relabeling and \texttt{relabel\_v1} Gains}
 Table~\ref{tab:stage2_relabel} and Fig.~\ref{fig:stage2_e2e}(a) evaluate all Stage~2b generations on exact \texttt{[clear\_start, violent\_end]} window labels across \texttt{test14} (1,976 windows, 142 events), \texttt{test31} (649 windows, 41 events), and \texttt{test\_confuser} (1,155 windows, 54 strike-motion events). Fixing evaluation labels first revealed that real-only \texttt{exp\_segments\_clips} already beat simulation-augmented \texttt{exp\_segments\_all} (0.908 vs.\ 0.855 AUC on \texttt{test14}), confirming that synthetic clips diluted real lab kinematics. Retraining strictly on the 14,559 frame-exact relabeled real windows (\texttt{relabel\_v1}, 3-seed mean) boosted window AUC to \textbf{0.943} (\texttt{test14}), \textbf{0.963} (\texttt{test31}), and \textbf{0.983} (\texttt{test\_confuser}), raising \texttt{normal\_q99} F1 from 0.427 $\to$ \textbf{0.792} on \texttt{test14} and 0.410 $\to$ \textbf{0.749} on \texttt{test31}. Boundary-aware hard-negative sampling slashed pre-onset false-positive rate (\texttt{preFP} at \texttt{best\_f1\_cal}) from 0.250--0.688 down to \textbf{0.146} (\texttt{test14}) and \textbf{0.125} (\texttt{test31}), and post-end \texttt{postFP} to \textbf{0.157} and \textbf{0.044}.
@@ -294,10 +395,9 @@ Exporting seed-1 \texttt{relabel\_v1} to TensorRT FP16 (\texttt{normal\_q99} $= 
 \label{tab:stage2_relabel}
 \footnotesize
 \setlength{\tabcolsep}{4pt}
-\resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}llccccc@{}}
 \toprule
-\textbf{Model} & \textbf{Split} & \textbf{Win.\ AUC} & \textbf{\texttt{normal\_q99} P / R / F1} & \textbf{\texttt{q99} Ev Caught / FA} & \textbf{\texttt{best\_f1\_cal} F1} & \textbf{\texttt{preFP} / \texttt{postFP}} \\
+\textbf{Model} & \textbf{Split} & \textbf{AUC} & \textbf{\texttt{q99} P / R / F1} & \textbf{\texttt{q99} Ev / FA} & \textbf{\texttt{best\_f1}} & \textbf{\texttt{preFP} / \texttt{postFP}} \\
 \midrule
 \texttt{live\_cascade\_shipped} & \texttt{test14} & 0.493 & 0.185 / 0.006 / 0.011 & 4/142, 11 FA & --- & --- \\
 \texttt{sim3} (synthetic) & \texttt{test14} & 0.713 & 0.761 / 0.063 / 0.117 & 35/142, 7 FA & 0.649 & 0.604 / 0.381 \\
@@ -305,19 +405,18 @@ Exporting seed-1 \texttt{relabel\_v1} to TensorRT FP16 (\texttt{normal\_q99} $= 
 \texttt{exp\_segments\_all} & \texttt{test14} & 0.855 & 0.883 / 0.488 / 0.629 & 111/142, 13 FA & 0.755 & 0.667 / 0.358 \\
 \texttt{relabel\_v1} \texttt{rmd\_blend} (3-seed) & \texttt{test14} & 0.939 & 0.905 / 0.704 / 0.791 & 129.0/142, 10.0 FA & 0.848 & 0.160 / 0.149 \\
 \textbf{\texttt{relabel\_v1} \texttt{output\_blend} (3-seed)} & \textbf{\texttt{test14}} & \textbf{0.943} & \textbf{0.918 / 0.697 / 0.792} & \textbf{128.0/142, 7.7 FA} & \textbf{0.854} & \textbf{0.146 / 0.157} \\
-\textbf{\texttt{relabel\_v1} TRT FP16 (s1)*} & \textbf{\texttt{test14}} & \textbf{0.9447} & \textbf{0.9184 / 0.7248 / 0.8102} & \textbf{128/142, 9 FA} & --- & --- \\
+\textbf{\texttt{relabel\_v1} TRT FP16 (s1)*} & \textbf{\texttt{test14}} & \textbf{0.9447} & \textbf{0.918 / 0.725 / 0.810} & \textbf{128/142, 9 FA} & --- & --- \\
 \midrule
 \texttt{sim3} (synthetic) & \texttt{test31} & 0.747 & 1.000 / 0.007 / 0.014 & 2/41, 0 FA & 0.657 & 0.500 / 0.200 \\
 \texttt{exp\_segments\_clips} & \texttt{test31} & 0.893 & 0.938 / 0.262 / 0.410 & 26/41, 4 FA & 0.715 & 0.250 / 0.111 \\
 \textbf{\texttt{relabel\_v1} \texttt{output\_blend} (3-seed)} & \textbf{\texttt{test31}} & \textbf{0.963} & \textbf{0.956 / 0.616 / 0.749} & \textbf{39.0/41, 4.0 FA} & \textbf{0.869} & \textbf{0.125 / 0.044} \\
-\textbf{\texttt{relabel\_v1} TRT FP16 (s1)*} & \textbf{\texttt{test31}} & \textbf{0.9641} & \textbf{0.9444 / 0.6448 / 0.7664} & \textbf{40/41, 5 FA} & --- & --- \\
+\textbf{\texttt{relabel\_v1} TRT FP16 (s1)*} & \textbf{\texttt{test31}} & \textbf{0.9641} & \textbf{0.944 / 0.645 / 0.766} & \textbf{40/41, 5 FA} & --- & --- \\
 \midrule
 \texttt{sim3} (synthetic) & \texttt{test\_confuser} & 0.854 & 0.242 / 0.020 / 0.037 & 6/54, 9 FA & 0.733 & 0.545 / 0.552 \\
 \textbf{\texttt{relabel\_v1} \texttt{output\_blend} (3-seed)} & \textbf{\texttt{test\_confuser}} & \textbf{0.983} & \textbf{0.943 / 0.799 / 0.865} & \textbf{51.0/54, 6.3 FA} & \textbf{0.902} & 0.636 / 0.241 \\
-\textbf{\texttt{relabel\_v1} TRT FP16 (s1)*} & \textbf{\texttt{test\_confuser}} & \textbf{0.9782} & \textbf{0.9222 / 0.8101 / 0.8625} & \textbf{51/54, 6 FA} & --- & --- \\
+\textbf{\texttt{relabel\_v1} TRT FP16 (s1)*} & \textbf{\texttt{test\_confuser}} & \textbf{0.9782} & \textbf{0.922 / 0.810 / 0.863} & \textbf{51/54, 6 FA} & --- & --- \\
 \bottomrule
-\end{tabular}%
-}
+\end{tabular}
 \vspace{2pt}
 \parbox{\textwidth}{\scriptsize *Promoted Stage~2b TensorRT FP16 baseline (\texttt{normal\_q99} $= 2.3663$, max $|\text{PT}-\text{TRT}| \le 0.000691$, 3.83--3.84~ms/clip on RTX~3090). On \texttt{test\_confuser}, Stage~2b alone correctly recognizes strike kinematics (51/54); blocking non-knife confusers is handled upstream by Stage~1 + \texttt{WeaponMotionGate} (Table~\ref{tab:e2e}).}
 \end{table*}
@@ -325,17 +424,17 @@ Exporting seed-1 \texttt{relabel\_v1} to TensorRT FP16 (\texttt{normal\_q99} $= 
 \subsection{Edge Compression and 34-Model Multi-Hardware Benchmark}
 \label{sec:res_edge}
 
-Tables~\ref{tab:edge_bench} and~\ref{tab:scaling} and Fig.~\ref{fig:edge_comp} report our 12-phase Ampere compression benchmark across 31 engines on RTX~3050 and 34 engines on Jetson AGX Orin (\texttt{MODE\_50W}) at $384\times 640$, batch size~1. Five hardware-aware findings emerge:
+Tables~\ref{tab:edge_s1}, \ref{tab:edge_s2}, \ref{tab:scaling}, and~\ref{tab:hw_targets} and Fig.~\ref{fig:edge_comp} report our 12-phase Ampere compression study across 31 engines on RTX~3050 and 34 engines on Jetson AGX Orin (\texttt{MODE\_50W}) at $384\times 640$, batch size~1. Five hardware-aware findings emerge:
 
 \begin{enumerate}
     \item \textbf{GPU Letterbox Helps Unified Memory Only:} Uploading full $1920\times 1440$ frames over PCIe on RTX~3090 slowed Stage~1 from 4.46~ms (CPU resize) to 8.19~ms (GPU resize). Our \texttt{default\_gpu\_preprocess()} helper therefore auto-enables CUDA letterboxing strictly on Jetson/Tegra unified-memory devices.
     \item \textbf{Launch Floors Mask Small-Model Gains Without CUDA Graphs:} Under normal \texttt{execute\_async\_v3}, Windows WDDM ($\sim 2.5$~ms) on RTX~3050 and ARM CPU enqueue (1.82--3.37~ms) on AGX Orin masked architectural speedups, making \texttt{YOLO26n} look similar to or slower than \texttt{YOLO26s}. Capturing execution into a CUDA Graph dropped enqueue to 0.02--0.10~ms and exposed \textbf{$1.76\times$--$1.80\times$} true GPU speedups on RTX~3050 and \textbf{$1.42\times$--$1.45\times$} on AGX Orin.
-    \item \textbf{Why Mixed-Precision INT8 Q/DQ Is Slower Than FP16 at Batch~1:} To verify that our ModelOpt INT8 pipeline was properly fused, Table~\ref{tab:scaling} applies the identical pipeline to the $9.3\times$ heavier \texttt{YOLO26x} teacher (62.4G MACs) on RTX~3090, yielding \textbf{$2.41\times$--$2.42\times$} INT8 speedup ($10.45\to 4.33$~ms) and \textbf{$2.85\times$} pruning speedup ($10.45\to 3.66$~ms). On compact \texttt{YOLO26s}/\texttt{26n} at $B=1$, however, locking sensitive layers (stem, C2PSA, PSABlock, heads) to FP16 introduces 39--209 Q/DQ \texttt{Reformat} nodes whose launch and memory-copy cost exceeds INT8 Tensor Core savings even under CUDA Graphs (e.g., AGX Orin Stage~1 \texttt{26n} INT8 QAD 2.68~ms vs.\ FP16 2.21~ms).
-    \item \textbf{Catastrophic Pose PTQ vs.\ Super-Teacher FP16 Nano:} INT8 PTQ on \texttt{yolo26s-pose} caused 16.44~px keypoint drift against the \texttt{yolo26x-pose} oracle and collapsed downstream Stage~2b \texttt{Validate} All-145 F1 from 72.51\% to \textbf{21.49\%} (rescued only by QAD to 74.56\%). In contrast, distilling \texttt{yolo26x-pose} $\to$ \texttt{yolo26n-pose} in dense FP16 cut MACs by $-64.8\%$ ($8.72\text{G}\to 3.07\text{G}$) and engine size by $-64.5\%$ on Orin ($22.65\to 8.05$~MB) while boosting Val-72 F1 to \textbf{83.33\%} ($+5.91\%$ over \texttt{26s-pose}; distilling from \texttt{26s-pose} instead degraded F1 to 76.19\%).
+    \item \textbf{Why Mixed-Precision INT8 Q/DQ Is Slower Than FP16 at Batch~1:} To verify that our ModelOpt INT8 pipeline was properly fused, Table~\ref{tab:scaling} applies the identical pipeline to the $9.3\times$ heavier \texttt{YOLO26x} teacher (62.4G MACs) on RTX~3090, yielding \textbf{$2.41\times$--$2.42\times$} INT8 speedup ($10.45\to 4.33$~ms) and \textbf{$2.85\times$} pruning speedup ($10.45\to 3.66$~ms). On compact \texttt{YOLO26s}/\texttt{26n} at $B=1$, however, locking sensitive layers (stem, C2PSA, PSABlock, heads) to FP16 introduces 39--209 Q/DQ \texttt{Reformat} nodes whose launch and memory-copy cost exceeds INT8 Tensor Core savings even under CUDA Graphs (Table~\ref{tab:edge_s1}: AGX Orin Stage~1 \texttt{26n} INT8 QAD 2.68~ms vs.\ FP16 2.21~ms).
+    \item \textbf{Catastrophic Pose PTQ vs.\ Super-Teacher FP16 Nano:} In Table~\ref{tab:edge_s2}, INT8 PTQ on \texttt{yolo26s-pose} caused 16.44~px keypoint drift against the \texttt{yolo26x-pose} oracle and collapsed downstream Stage~2b \texttt{Validate} All-145 F1 from 72.51\% to \textbf{21.49\%} (rescued only by QAD to 74.56\%). In contrast, distilling \texttt{yolo26x-pose} $\to$ \texttt{yolo26n-pose} in dense FP16 cut MACs by $-64.8\%$ ($8.72\text{G}\to 3.07\text{G}$) and engine size by $-64.5\%$ on Orin ($22.65\to 8.05$~MB) while boosting Val-72 F1 to \textbf{83.33\%} ($+5.91\%$ over \texttt{26s-pose}; distilling from \texttt{26s-pose} instead degraded F1 to 76.19\%).
     \item \textbf{Nano Capacity Floor Under Channel Pruning:} Applying $-23\%$ to $-25\%$ DepGraph isomorphic pruning on \texttt{YOLO26n} saved only 0.12--0.17~ms on AGX Orin while dropping Stage~1 GT recall by $-12$ pts ($85.0\%\to 72.9\%$) and Stage~2a Val-72 F1 by $-8$ to $-13$ pts.
 \end{enumerate}
 
-Combining the promoted dense FP16 \texttt{YOLO26n kd26x} baselines with Stage~2b on Jetson AGX Orin (\texttt{MODE\_50W}) yields a total 3-stage pure-GPU budget of \textbf{5.31~ms} (188.4~FPS, Tier~1) to \textbf{6.84~ms} (146.1~FPS, all 3 Stage~2b tiers) under CUDA Graphs, or \textbf{8.28--10.48~ms} (95.4--120.8~FPS) under normal execution. Our \texttt{batch=10} Ampere compute-saturation proxy estimates $\sim 9.0$~ms Stage~2a on a Jetson Orin Nano 8~GB (recommended minimum edge target), whereas an original Maxwell Jetson Nano 4~GB (TensorRT 8.2 EOL, $\sim 0.47$~TFLOPS) is insufficient due to compute and ONNX \texttt{one2one} parser limits.
+Combining the promoted dense FP16 \texttt{YOLO26n kd26x} baselines with Stage~2b on Jetson AGX Orin (\texttt{MODE\_50W}) yields a total 3-stage pure-GPU budget of \textbf{5.31~ms} (188.4~FPS, Tier~1) to \textbf{6.84~ms} (146.1~FPS, all 3 Stage~2b tiers) under CUDA Graphs, or \textbf{8.28--10.48~ms} (95.4--120.8~FPS) under normal execution (Table~\ref{tab:hw_targets}).
 
 \begin{figure*}[t]
     \centering
@@ -346,68 +445,104 @@ Combining the promoted dense FP16 \texttt{YOLO26n kd26x} baselines with Stage~2b
 
 \begin{table*}[t]
 \centering
-\caption{Selected Cross-Hardware Accuracy, Engine Footprint, and Pure-GPU Latency ($384\times 640$, $B=1$) from the 34-Model Study}
-\label{tab:edge_bench}
-\footnotesize
-\setlength{\tabcolsep}{3.5pt}
-\resizebox{\textwidth}{!}{%
-\begin{tabular}{@{}llccc@{}}
+\caption{Stage 1 Compression Benchmark Across RTX~3050 (TRT 11.4) and Jetson AGX Orin \texttt{MODE\_50W} (TRT 8.5.2, $384\times 640$, $B=1$)}
+\label{tab:edge_s1}
+\scriptsize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}lcccccc@{}}
 \toprule
-\textbf{Stage \& Model Variant} & \textbf{Key Quality Metric} & \textbf{Size (Orin / 3050)} & \textbf{RTX 3050 Norm / Graph} & \textbf{AGX Orin 50W Norm / Graph} \\
+\textbf{Stage 1 Variant} & \textbf{GT F1 / R (OOD FP)} & \textbf{Lab Mean} & \textbf{Refmt} & \textbf{Size (Orin / 3050)} & \textbf{3050 Norm / Graph} & \textbf{Orin Norm / Graph} \\
 \midrule
-\textbf{S1} \texttt{26s} FP16 (\texttt{kdgtclean @0.20}) & GT 69.24\% F1 (89.58\% R, 52 OOD); Lab 37.19\% & 20.60 / 60.85 MB & 2.67 / 2.32 ms & 4.38 / 3.13 ms \\
-\textbf{S1} \texttt{26s} INT8 PTQ (\texttt{@0.22}) & GT 71.22\% F1 (91.25\% R, 24 OOD); Lab 37.26\% & 12.96 / 26.43 MB & 4.38 / 2.61 ms & 5.23 / 3.65 ms \\
-\textbf{S1} \texttt{26s} Pruned30 v2 FP16 (\texttt{@0.20}) & GT \textbf{78.91\%} F1 (84.17\% R, 7 OOD); Lab 40.10\% & 16.05 / 57.81 MB & 3.50 / 2.10 ms & 4.18 / 2.95 ms \\
-\textbf{S1 \texttt{26n kd26x} FP16 (@0.22, FINAL)} & GT \textbf{74.91\%} F1 (84.58\% R, 18 OOD); \textbf{Lab 40.84\%} & \textbf{6.75 / 27.28 MB} & 2.84 / \textbf{1.32 ms} & 3.51 / \textbf{2.21 ms} \\
-\textbf{S1} \texttt{26n} Pruned25 \texttt{kd26x} FP16 & GT 69.03\% F1 (72.92\% R --- capacity floor) & 6.03 / 27.76 MB & 3.46 / 1.20 ms & 3.37 / 2.09 ms \\
-\textbf{S1} \texttt{26n kd26x} INT8 QAD (\texttt{@0.20}) & GT 73.08\% F1 (79.17\% R); Lab 39.54\% & 4.83 / 11.80 MB & 4.01 / 1.66 ms & 4.34 / 2.68 ms \\
+\texttt{26s} FP16 (\texttt{kdgtclean @0.20}) & 69.24\% / 89.58\% (52) & 37.19\% & 60 & 20.6 / 60.9 MB & 2.67 / 2.32 ms & 4.38 / 3.13 ms \\
+\texttt{26s} INT8 PTQ (\texttt{@0.22}) & 71.22\% / 91.25\% (24) & 37.26\% & 99 & 13.0 / 26.4 MB & 4.38 / 2.61 ms & 5.23 / 3.65 ms \\
+\texttt{26s} INT8 QAD v2 (\texttt{@0.20}) & 70.18\% / \textbf{91.67\%} (49) & 36.80\% & 98 & 13.0 / 26.4 MB & 4.55 / 2.40 ms & 5.23 / 3.65 ms \\
+\texttt{26s} Pruned30 v2 FP16 (\texttt{@0.20}) & \textbf{78.91\%} / 84.17\% (\textbf{7}) & 40.10\% & 67 & 16.1 / 57.8 MB & 3.50 / 2.10 ms & 4.18 / 2.95 ms \\
+\texttt{26s} Pruned30 v2 INT8 QAD & 75.94\% / 79.58\% (\textbf{7}) & 38.70\% & 104 & 10.3 / 37.0 MB & 3.61 / 2.12 ms & 5.00 / 3.46 ms \\
 \midrule
-\textbf{S2a} \texttt{26s-pose} FP16 & Val-72 77.42\% / All-145 72.51\% / 4.88 px & 22.65 / 69.09 MB & 3.19 / 2.54 ms & 5.03 / 3.49 ms \\
-\textbf{S2a} \texttt{26s-pose} INT8 PTQ & Val-72 \textbf{37.21\%} / All-145 \textbf{21.49\%} / 16.44 px & 14.95 / 34.47 MB & 4.47 / 2.69 ms & 5.94 / 3.98 ms \\
-\textbf{S2a} \texttt{26s-pose} INT8 QAD & Val-72 81.36\% / All-145 74.56\% / 5.48 px & 14.95 / 34.16 MB & 4.17 / 2.67 ms & 5.87 / 3.97 ms \\
-\textbf{S2a} \texttt{26n-pose} stock FP16 & Val-72 78.69\% / All-145 72.19\% / 6.92 px & 8.09 / 34.26 MB & 3.34 / 1.46 ms & 3.93 / 2.37 ms \\
-\textbf{S2a \texttt{26n-pose kd26x} FP16 (FINAL)} & \textbf{Val-72 83.33\%} / \textbf{All-145 74.12\%} / 5.62 px & \textbf{8.05 / 34.11 MB} & 3.01 / \textbf{1.41 ms} & 3.96 / \textbf{2.40 ms} \\
-\textbf{S2a} \texttt{26n-pose kd26x} INT8 QAD & Val-72 81.36\% / All-145 73.37\% / 5.91 px & 6.10 / 25.68 MB & 4.57 / 1.81 ms & 4.99 / 2.98 ms \\
-\midrule
-\textbf{S2b} \texttt{pc3d\_t3} / \texttt{pc3d\_dt3} / \texttt{stgcn} FP16 & 0.945--0.978 Win.\ AUC (\texttt{relabel\_v1}) & 1.43 / 1.44 / 6.17 MB & --- & 0.81 / 0.80 / 1.40 ms (Norm) \\
-& & (Orin engines) & & \textbf{0.70 / 0.69 / 0.84 ms} (Graph) \\
+\textbf{\texttt{26n kd26x} FP16 (@0.22, FINAL)} & \textbf{74.91\%} / 84.58\% (18) & \textbf{40.84\%} & 85 & \textbf{6.75 / 27.3 MB} & 2.84 / \textbf{1.32 ms} & 3.51 / \textbf{2.21 ms} \\
+\texttt{26n} Pruned25 \texttt{kd26x} FP16 & 69.03\% / 72.92\% (15) & 39.31\% & 95 & 6.03 / 27.8 MB & 3.46 / 1.20 ms & 3.37 / \textbf{2.09 ms} \\
+\texttt{26n kd26x} INT8 PTQ (\texttt{@0.20}) & 74.41\% / 72.08\% (8) & 36.20\% & 119 & 4.86 / 11.7 MB & 3.99 / 1.62 ms & 4.22 / 2.64 ms \\
+\texttt{26n kd26x} INT8 QAD (\texttt{@0.20}) & 73.08\% / 79.17\% (14) & 39.54\% & 114 & \textbf{4.83 / 11.8 MB} & 4.01 / 1.66 ms & 4.34 / 2.68 ms \\
 \bottomrule
-\end{tabular}%
-}
+\end{tabular}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\caption{Stage 2a Pose and Stage 2b Action Compression Across RTX~3050 and Jetson AGX Orin \texttt{MODE\_50W} ($384\times 640$, $B=1$)}
+\label{tab:edge_s2}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\textbf{Stage 2a / 2b Variant} & \textbf{Val-72 / All-145 F1} & \textbf{Drift} & \textbf{Refmt} & \textbf{Size (Orin / 3050)} & \textbf{3050 Norm / Graph} & \textbf{Orin Norm / Graph} \\
+\midrule
+\texttt{26s-pose} FP16 (baseline) & 77.42\% / 72.51\% & \textbf{4.88 px} & 70 & 22.7 / 69.1 MB & 3.19 / 2.54 ms & 5.03 / 3.49 ms \\
+\texttt{26s-pose} Pruned30 FP16 & 74.58\% / 72.19\% & 7.04 px & 78 & 17.4 / 64.9 MB & 3.15 / 2.13 ms & 4.59 / 3.10 ms \\
+\texttt{26s-pose} INT8 PTQ (collapse) & \textbf{37.21\% / 21.49\%} & \textbf{16.44 px} & 104 & 15.0 / 34.5 MB & 4.47 / 2.69 ms & 5.94 / 3.98 ms \\
+\texttt{26s-pose} INT8 QAD (rescued) & 81.36\% / 74.56\% & 5.48 px & 104 & 15.0 / 34.2 MB & 4.17 / 2.67 ms & 5.87 / 3.97 ms \\
+\midrule
+\texttt{26n-pose} stock FP16 & 78.69\% / 72.19\% & 6.92 px & 93 & 8.09 / 34.3 MB & 3.34 / 1.46 ms & 3.93 / 2.37 ms \\
+\texttt{26n-pose kd26s} FP16 (weak teacher) & 76.19\% / 70.93\% & 6.51 px & 84 & 8.06 / 34.2 MB & 2.96 / 1.44 ms & 3.86 / 2.39 ms \\
+\textbf{\texttt{26n-pose kd26x} FP16 (FINAL)} & \textbf{83.33\% / 74.12\%} & 5.62 px & 84 & \textbf{8.05 / 34.1 MB} & 3.01 / \textbf{1.41 ms} & 3.96 / \textbf{2.40 ms} \\
+\texttt{26n-pose kd26x} INT8 QAD & 81.36\% / 73.37\% & 5.91 px & 119 & 6.10 / 25.7 MB & 4.57 / 1.81 ms & 4.99 / 2.98 ms \\
+\texttt{26n-pose} Pruned25 FP16 (floor) & 72.73\% / 66.25\% & 13.04 px & 85 & 6.26 / 34.4 MB & 3.09 / \textbf{1.29 ms} & 3.75 / \textbf{2.24 ms} \\
+\midrule
+\textbf{S2b} \texttt{pc3d\_t3} / \texttt{dt3} / \texttt{stgcn} FP16 & 0.945--0.978 AUC & --- & 2 / 2 / 2 & 1.4 / 1.4 / 6.2 MB & --- & 0.81 / 0.80 / 1.40 ms \\
+\quad \emph{(CUDA Graph on AGX Orin)} & (\texttt{relabel\_v1}) & & & (Orin engines) & & \textbf{0.70 / 0.69 / 0.84 ms} \\
+\bottomrule
+\end{tabular}
 \end{table*}
 
 \begin{table}[t]
 \centering
-\caption{Compute-Bound Validation on RTX~3090 ($B=1$, $384\times 640$): Launch-Bound \texttt{YOLO26s} vs.\ Compute-Bound \texttt{YOLO26x}}
+\caption{Compute-Bound Validation on RTX~3090 ($B=1$, $384\times 640$)}
 \label{tab:scaling}
-\scriptsize
+\footnotesize
 \setlength{\tabcolsep}{3pt}
-\resizebox{\columnwidth}{!}{%
 \begin{tabular}{@{}lcc@{}}
 \toprule
-\textbf{Compression Method} & \textbf{\texttt{YOLO26s} (6.7G MACs)} & \textbf{\texttt{YOLO26x} (62.4G MACs)} \\
+\textbf{Compression Method} & \textbf{\texttt{26s} (6.7G)} & \textbf{\texttt{26x} (62.4G)} \\
 \midrule
 FP16 Baseline & 1.72 ms ($1.00\times$) & 10.45 ms ($1.00\times$) \\
 Mixed-Precision INT8 PTQ & 1.95 ms ($0.88\times$) & \textbf{4.33 ms ($2.41\times$)} \\
 Mixed-Precision INT8 QAD & 1.99 ms ($0.86\times$) & \textbf{4.33 ms ($2.42\times$)} \\
-Structured Pruning FP16 ($\sim 27\%$) & 1.54 ms ($1.12\times$) & \textbf{3.66 ms ($2.85\times$)} \\
+Structured Pruning FP16 & 1.54 ms ($1.12\times$) & \textbf{3.66 ms ($2.85\times$)} \\
 Stacked Pruned + INT8 QAD & 1.99 ms ($0.86\times$) & \textbf{3.80 ms ($2.75\times$)} \\
 \bottomrule
-\end{tabular}%
-}
+\end{tabular}
 \end{table}
+
+\begin{table*}[t]
+\centering
+\caption{Edge Deployment Hardware Target Analysis for the Promoted \texttt{YOLO26n kd26x FP16} + \texttt{relabel\_v1} Pipeline}
+\label{tab:hw_targets}
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabularx}{\textwidth}{@{}p{3.4cm}p{3.4cm}p{2.4cm}p{4.0cm}X@{}}
+\toprule
+\textbf{Target Device} & \textbf{Architecture / Memory} & \textbf{JetPack / TRT} & \textbf{Armed Pure-GPU Budget} & \textbf{Deployment Verdict} \\
+\midrule
+\textbf{Jetson AGX Orin 64~GB (\texttt{50W})} & Ampere \texttt{sm\_87} (16 SMs) & JP 5.1.2 / TRT 8.5.2 & \textbf{5.31--6.84 ms} Graph (\textbf{146--188 FPS})* & Verified real-time headroom \\
+\textbf{Jetson Orin Nano 8~GB Super} & Ampere \texttt{sm\_87} (32 TCs, 102~GB/s) & JP 6 / TRT 10.7--10.16 & $\sim$9.0~ms Stage~2a (\texttt{B=10} proxy est.) & \textbf{Recommended min.\ edge target} \\
+\textbf{Original Jetson Nano 4~GB} & Maxwell \texttt{sm\_53} (0.47 TFLOPS) & JP 4.6 / TRT 8.2 (EOL) & $\sim$35--70~ms Stage~2a ($\sim$10--15~FPS est.) & \textbf{Not sufficient} (TRT $<8.5$ parse fail) \\
+\bottomrule
+\end{tabularx}
+\vspace{2pt}
+\parbox{\textwidth}{\scriptsize *Measured via \texttt{trtexec -\/-useCudaGraph} on AGX Orin \texttt{MODE\_50W} (8.28--10.48~ms normal, 95--121~FPS). RTX~3050 6~GB Edge PC achieved 1.32~ms Stage~1 + 1.41~ms Stage~2a CUDA Graph.}
+\end{table*}
 
 \subsection{Full Raw-Video End-to-End Benchmark and Gate Ablation}
 \label{sec:res_e2e}
 
 We replayed the exact \texttt{ProductionHierarchicalPipeline} (all TensorRT FP16 at $384\times 640$, deterministic 30~FPS virtual clock) on 24 held-out raw \texttt{.avi} takes ($1920\times 1440$ / $2560\times 1440$ 4:3 crop): \texttt{test14} (12 takes, 14.40~min, 142 events), \texttt{test31} (3.62~min, 42 events), \texttt{test\_confuser} (10 takes, 6.99~min, 0 knife threats), plus a separate gate stress test \texttt{042\_put\_down\_table} (1.89~min, knife placed on table). An event is caught if at least one final violent clip overlaps $[c_0-\Delta, c_1+\Delta]$ ($\Delta=30$ frames / 1.0~s primary, with sensitivity checked at $\Delta\in\{15, 0\}$).
 
-Table~\ref{tab:e2e} and Fig.~\ref{fig:stage2_e2e}(b) show the end-to-end funnel and gate ablation:
+Tables~\ref{tab:e2e} and~\ref{tab:e2e_lat} and Fig.~\ref{fig:stage2_e2e}(b) show the end-to-end funnel, gate ablation, tolerance sensitivity, and per-stage latencies:
 \begin{itemize}
     \item \textbf{Attack Catch Rate and Failure Attribution:} The complete pipeline catches \textbf{140/142 (98.6\%)} events on \texttt{test14} and \textbf{40/42 (95.2\%)} on \texttt{test31} at $\Delta=30$ (and \textbf{97.9\% / 95.2\%} at $\Delta=15$; \textbf{93.7\% / 95.2\%} at exact $\Delta=0$). Crucially, \textbf{zero} of the 184 events were missed by Stage~1, \texttt{WeaponMotionGate}, or \texttt{weapon\_in\_hand}; all 4 missed events reached Stage~2b and scored below \texttt{normal\_q99}.
     \item \textbf{Confuser Elimination via Per-Track 3-Hit Gating:} Flat 2-hit gating (\texttt{v1}) allowed 2 isolated Stage~1 flickers on \texttt{052\_wallet\_strike} and \texttt{054\_pen\_strike} to arm Stage~2a, causing 3 false-alarm episodes (27 clips, 0.43~FA/min). Upgrading to per-track 3-hit gating (\texttt{v2}) blocked \textbf{22/22 (100\%)} Stage~1 confuser detections before Stage~2a, dropping confuser Stage~2a clips from $45\to 0$ and alarms to \textbf{0/10 takes (0.00~FA/min)} with zero loss in knife event catch.
     \item \textbf{Hand-Gate Specificity:} On held-knife takes, \texttt{weapon\_in\_hand} incurred \textbf{0/2,181 (0\%)} false drops, while on \texttt{042\_put\_down\_table} it dropped all 10 off-hand/no-person clips (5~\texttt{far}, 5~\texttt{no\_person}) with 0 alarms.
-    \item \textbf{End-to-End RTX~3090 Latencies (med / p95):} Stage~1 ran 8.38--14.51 / 11.34--19.59~ms/scan (including full-frame CPU decode/letterbox), Stage~2a ran 8.48--10.10 / 12.91--16.59~ms/frame, and Stage~2b ran 10.90--13.83 / 15.42--21.79~ms/clip.
+    \item \textbf{Lower E2E False-Alarm Rate Than Stage~2 Alone:} End-to-end normal-action FA/min on \texttt{test14} (0.96--1.07) and \texttt{test31} (1.56) is substantially lower than Stage~2 alone (1.44 and 2.51~FA/min) because Stage~1 + gates keep Stage~2 idle whenever no moving knife is visible.
 \end{itemize}
 
 \begin{figure*}[t]
@@ -421,25 +556,43 @@ Table~\ref{tab:e2e} and Fig.~\ref{fig:stage2_e2e}(b) show the end-to-end funnel 
 \centering
 \caption{Full Raw-Video End-to-End TensorRT FP16 Replay Across 24 Held-Out \texttt{.avi} Takes ($\Delta=30$ Frames / 1.0~s)}
 \label{tab:e2e}
-\footnotesize
+\scriptsize
 \setlength{\tabcolsep}{3.5pt}
-\resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}llcccccc@{}}
 \toprule
-\textbf{Split (Duration)} & \textbf{Gate Ver.} & \textbf{S1 Dets} & \textbf{Blocked Pre-2a} & \textbf{Clips $\to$ 2a} & \textbf{Hand Drops} & \textbf{Ev Caught ($\Delta=30$)} & \textbf{FD Clips / Ep (FA/min)} \\
+\textbf{Split (Duration)} & \textbf{Gate} & \textbf{S1 Dets} & \textbf{Blocked Pre-2a} & \textbf{Clips $\to$ 2a} & \textbf{Hand Drop} & \textbf{Caught ($\Delta=30$)} & \textbf{FD Clips / Ep (FA/min)} \\
 \midrule
-\texttt{test14} (12 takes, 14.40m) & Flat 2-hit (\texttt{v1}) & 988 & 45 & 1,533 & 0 & 140/142 (98.6\%) & 37 / 9 (0.96) \\
-\texttt{test14} (12 takes, 14.40m) & \textbf{Track 3-hit (\texttt{v2})} & 988 & \textbf{60} & 1,498 & \textbf{0} & \textbf{140/142 (98.6\%)} & 36 / 10 (\textbf{1.07}) \\
-\texttt{test31} (1 take, 3.62m) & Flat 2-hit (\texttt{v1}) & 476 & 14 & 648 & 0 & 40/42 (95.2\%) & 12 / 3 (1.56) \\
-\texttt{test31} (1 take, 3.62m) & \textbf{Track 3-hit (\texttt{v2})} & 476 & 12 & 648 & \textbf{0} & \textbf{40/42 (95.2\%)} & 12 / 3 (\textbf{1.56}) \\
-\texttt{test\_confuser} (10 takes, 6.99m) & Flat 2-hit (\texttt{v1}) & 22 & 16 (72.7\%) & 45 & 0 & --- (no knife) & 27 / 3 (0.43, 8/10 clean) \\
-\texttt{test\_confuser} (10 takes, 6.99m) & \textbf{Track 3-hit (\texttt{v2})} & 22 & \textbf{22 (100\%)} & \textbf{0} & --- & --- (no knife) & \textbf{0 / 0 (0.00, 10/10 clean)} \\
-\texttt{042\_put\_down\_table} (1.89m)* & \textbf{Track 3-hit (\texttt{v2})} & 114 & \textbf{34} (vs.\ 19 \texttt{v1}) & \textbf{197} & \textbf{10} & --- (normal only) & \textbf{0 / 0 (0.00)} \\
+\texttt{test14} (12 takes, 14.4m) & Flat 2-hit (\texttt{v1}) & 988 & 45 & 1,533 & 0 & 140/142 (98.6\%) & 37 / 9 (0.96) \\
+\texttt{test14} (12 takes, 14.4m) & \textbf{Track 3-hit (\texttt{v2})} & 988 & \textbf{60} & 1,498 & \textbf{0} & \textbf{140/142 (98.6\%)} & 36 / 10 (\textbf{1.07}) \\
+\texttt{test31} (1 take, 3.6m) & Flat 2-hit (\texttt{v1}) & 476 & 14 & 648 & 0 & 40/42 (95.2\%) & 12 / 3 (1.56) \\
+\texttt{test31} (1 take, 3.6m) & \textbf{Track 3-hit (\texttt{v2})} & 476 & 12 & 648 & \textbf{0} & \textbf{40/42 (95.2\%)} & 12 / 3 (\textbf{1.56}) \\
+\texttt{test\_confuser} (10 takes, 7.0m) & Flat 2-hit (\texttt{v1}) & 22 & 16 (72.7\%) & 45 & 0 & --- (no knife) & 27 / 3 (0.43, 8/10 clean) \\
+\texttt{test\_confuser} (10 takes, 7.0m) & \textbf{Track 3-hit (\texttt{v2})} & 22 & \textbf{22 (100\%)} & \textbf{0} & --- & --- (no knife) & \textbf{0 / 0 (0.00, 10/10 clean)} \\
+\texttt{042\_put\_down\_table} (1.9m)* & \textbf{Track 3-hit (\texttt{v2})} & 114 & \textbf{34} (vs.\ 19 \texttt{v1}) & \textbf{197} & \textbf{10} & --- (normal) & \textbf{0 / 0 (0.00)} \\
 \bottomrule
-\end{tabular}%
-}
+\end{tabular}
 \vspace{2pt}
 \parbox{\textwidth}{\scriptsize *Separate gate stress test (normal skeletons present in Stage~2 training; 10 hand drops = 5 \texttt{far} + 5 \texttt{no\_person}). Zero upstream gate misses across all 184 events.}
+\end{table*}
+
+\begin{table*}[t]
+\centering
+\caption{End-to-End Failure Attribution, Temporal Tolerance Sensitivity, and RTX~3090 Per-Stage TensorRT Latencies}
+\label{tab:e2e_lat}
+\footnotesize
+\setlength{\tabcolsep}{3.8pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Metric / Split} & \textbf{\texttt{test14} (142 Ev.)} & \textbf{\texttt{test31} (42 Ev.)} & \textbf{\texttt{test\_confuser} (0 Ev.)} & \textbf{\texttt{042\_put\_down}} \\
+\midrule
+Upstream Gate Misses (S1 / Static / Hand) & \textbf{0 / 0 / 0} & \textbf{0 / 0 / 0} & --- & --- \\
+Stage~2b Misses ($\Delta=30$ / $\Delta=15$ / $\Delta=0$) & 2 / 3 / 8 & 2 / 2 / 2 & --- & --- \\
+Event Catch Rate ($\Delta=30$ / $\Delta=15$ / $\Delta=0$) & \textbf{98.6\%} / 97.9\% / 93.7\% & \textbf{95.2\%} / 95.2\% / 95.2\% & --- & --- \\
+Stage~1 Latency (med / p95 ms/scan) & 9.57 / 18.25 & 8.38 / 11.34 & 14.51 / 19.59 & 8.64 / 14.69 \\
+Stage~2a Latency (med / p95 ms/frame) & 9.93 / 13.06 & 10.10 / 13.11 & 8.48 / 16.59 & 9.84 / 12.91 \\
+Stage~2b Latency (med / p95 ms/clip) & 13.75 / 20.28 & 13.78 / 21.79 & 10.90 / 15.42 & 13.83 / 21.35 \\
+\bottomrule
+\end{tabular}
 \end{table*}
 
 % =============================================================================
@@ -462,7 +615,7 @@ We explicitly document the current boundaries of this study so future deployment
 \label{sec:conclusion}
 % =============================================================================
 
-We presented an end-to-end, real-time hierarchical edge-AI pipeline for bladed-weapon assault detection and documented the data-centric, systems, and hardware-compression engineering required to bridge the gap from offline prototypes to raw surveillance video. Three practical takeaways generalize beyond this specific task: (i) explicit confuser classes paired with per-track spatiotemporal plausibility gates eliminate non-weapon false alarms (100\% confuser rejection) without sacrificing threat recall; (ii) frame-exact temporal relabeling and real negative recordings deliver substantially larger gains (AUC $0.713\to 0.945$--$0.964$) than synthetic 3D skeletons or architectural complexity; and (iii) on Ampere edge GPUs at batch size~1, super-teacher distillation into dense FP16 nano architectures paired with CUDA Graphs consistently outperforms mixed-precision INT8 Q/DQ and channel pruning. Future work will prioritize multi-room, multi-actor, and multi-weapon evaluation, native CUDA Graph integration in \texttt{src/}, and hardened edge service deployment.
+We presented an end-to-end, real-time hierarchical edge-AI pipeline for bladed-weapon assault detection and documented both the positive and negative empirical evidence required to bridge offline prototypes to raw surveillance video. Three practical takeaways generalize beyond this specific task: (i) explicit confuser classes paired with per-track spatiotemporal plausibility gates eliminate non-weapon false alarms (100\% confuser rejection) without sacrificing threat recall; (ii) frame-exact temporal relabeling and real negative recordings deliver substantially larger gains (AUC $0.713\to 0.945$--$0.964$) than synthetic 3D skeletons, OpenSim multi-yaw re-filming, or architectural complexity; and (iii) on Ampere edge GPUs at batch size~1, super-teacher distillation into dense FP16 nano architectures paired with CUDA Graphs consistently outperforms mixed-precision INT8 Q/DQ and channel pruning. Future work will prioritize multi-room, multi-actor, and multi-weapon evaluation, native CUDA Graph integration in \texttt{src/}, and hardened edge service deployment.
 
 \section*{Acknowledgment}
 The author thanks the School of Electrical Engineering, International University (VNU-HCM), for lab space and hardware support during the internship phase of this project.

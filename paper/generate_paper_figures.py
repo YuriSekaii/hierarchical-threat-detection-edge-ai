@@ -174,7 +174,73 @@ def make_stage2_e2e_figure():
     print("Generated fig_stage2_e2e.{pdf,png}")
 
 
+def make_negative_ablations_figure():
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(7.1, 2.75), gridspec_kw={"width_ratios": [1.08, 1.0]})
+
+    # Panel A: Stage 1 Paradigm Search (RTX 3090 Latency ms log-scale vs GT 715-img F1 %)
+    s1_models = [
+        ("YOLO26s (kept)", 12.9, 86.9, "#16a34a", "*", (-6, 8)),
+        ("Greedy NMS", 12.5, 82.3, "#64748b", "o", (-4, -13)),
+        ("+ DINOv2 HOI", 33.9, 84.1, "#2563eb", "s", (4, -13)),
+        ("+ Depth Filter", 113.0, 86.1, "#7c3aed", "^", (7, 2)),
+        ("Grounding DINO 1.5", 186.0, 30.5, "#ea580c", "D", (-44, 9)),
+        ("Sa2VA-7B + SAM2", 1911.0, 35.3, "#dc2626", "X", (-68, 9)),
+    ]
+    for name, lat, f1, col, mk, offset in s1_models:
+        sz = 95 if mk == "*" else 44
+        ax1.scatter(lat, f1, color=col, marker=mk, s=sz, zorder=4, edgecolors="black", linewidths=0.5)
+        ax1.annotate(
+            name, (lat, f1), xytext=offset, textcoords="offset points",
+            fontsize=6.7, fontweight="bold" if "kept" in name else "normal", color="#0f172a"
+        )
+
+    ax1.axvline(33.3, color="#dc2626", linestyle="--", linewidth=0.9, alpha=0.65, label="30 FPS budget (33.3 ms)")
+    ax1.set_xscale("log")
+    ax1.set_xlim(7, 3400)
+    ax1.set_ylim(20, 99)
+    ax1.set_xlabel("RTX 3090 Inference Latency (ms, log scale)")
+    ax1.set_ylabel("Ground-Truth Dataset F1 (%)")
+    ax1.set_title("(a) Stage 1 Paradigm Search (640×640, IoU=0.20)")
+    ax1.legend(loc="lower left", frameon=True, framealpha=0.88, edgecolor="#e2e8f0", fontsize=6.7)
+    ax1.grid(which="major", linestyle=":", alpha=0.5)
+
+    # Panel B: Stage 2 What Worked vs. What Failed (Take 002 / test31 AUC)
+    exp_labels = [
+        "OpenSim\n8-Yaw",
+        "Orig.\nLab",
+        "RMD\nBug",
+        "20f\nWin",
+        "sim3\nSynth",
+        "Coarse\nSeg.",
+        "relabel\nFP16",
+    ]
+    aucs = [0.330, 0.413, 0.370, 0.685, 0.747, 0.893, 0.964]
+    colors = ["#dc2626", "#dc2626", "#dc2626", "#f59e0b", "#f59e0b", "#2563eb", "#16a34a"]
+
+    x = np.arange(len(exp_labels))
+    bars = ax2.bar(x, aucs, width=0.58, color=colors, edgecolor="#1e293b", linewidth=0.5)
+    ax2.axhline(0.50, color="#64748b", linestyle="--", linewidth=0.9, label="Chance (0.50 AUC)")
+    for i, v in enumerate(aucs):
+        ax2.text(x[i], v + 0.02, f"{v:.3f}", ha="center", va="bottom", fontsize=6.5, fontweight="bold" if i == 6 else "normal")
+
+    ax2.set_xticks(x)
+    ax2.set_xticklabels(exp_labels, fontsize=6.6)
+    ax2.set_ylabel("Take 002 (test31) AUC")
+    ax2.set_ylim(0.0, 1.09)
+    ax2.set_title("(b) Stage 2 Negative vs. Positive Approaches")
+    ax2.legend(loc="upper left", frameon=True, framealpha=0.88, edgecolor="#e2e8f0", fontsize=6.7)
+    ax2.grid(axis="y", linestyle=":", alpha=0.5)
+
+    plt.tight_layout(pad=0.8)
+    for ext in ("pdf", "png"):
+        out = os.path.join(FIG_DIR, f"fig_negative_ablations.{ext}")
+        fig.savefig(out, bbox_inches="tight")
+    plt.close(fig)
+    print("Generated fig_negative_ablations.{pdf,png}")
+
+
 if __name__ == "__main__":
     copy_pipeline_diagram()
     make_edge_compression_figure()
     make_stage2_e2e_figure()
+    make_negative_ablations_figure()
