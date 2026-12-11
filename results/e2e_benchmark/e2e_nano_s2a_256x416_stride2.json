@@ -1,0 +1,2842 @@
+{
+  "config": {
+    "backend": "tensorrt",
+    "device": "cuda:0",
+    "stage1_conf": 0.22,
+    "stage1_scan_fps": 3.0,
+    "static_min_move": 0.15,
+    "static_max_move": 6.0,
+    "arm_hits": 3,
+    "hand_max_dist": 0.5,
+    "stage2_models": "relabel_v1",
+    "stage1_weights": "default",
+    "stage2a_weights": "yolo26n-pose_kd26x_256x416_fp16.engine",
+    "pose_stride": 2,
+    "window_len": 50,
+    "stride": 10
+  },
+  "summaries": {
+    "tol_30": {
+      "test14_attacks": {
+        "takes": 11,
+        "total_frames": 17225,
+        "duration_min": 9.57,
+        "normal_min": 5.25,
+        "s1_scans": 1726,
+        "s1_dets_total": 712,
+        "s1_accepted": 680,
+        "s1_discarded_total": 32,
+        "s1_fp_discarded_before_2a": 0,
+        "s1_onhand_discarded_before_2a": 32,
+        "s1_unk_discarded_before_2a": 0,
+        "s1_episodes_armed": 13,
+        "s1_episodes_blocked_by_static_gate": 31,
+        "clips_reached_2a": 1048,
+        "clips_passed_to_2b": 1045,
+        "clips_discarded_before_2b": 3,
+        "hand_gate_discard_far": 2,
+        "hand_gate_discard_no_person": 1,
+        "hand_gate_fp_clips_discarded": 1,
+        "hand_gate_violent_clips_discarded": 2,
+        "hand_gate_alarms_prevented": 0,
+        "final_violent_clips": 404,
+        "events_total": 132,
+        "events_caught_in_series": 111,
+        "events_caught_near_series": 12,
+        "events_missed": 9,
+        "false_detect_clips": 0,
+        "false_detect_episodes": 0,
+        "s1_disc_verdict": {
+          "static": 2,
+          "first_idle": 16,
+          "still_idle": 1,
+          "unconfirmed_idle": 13
+        },
+        "miss_causes": {
+          "missed_at_stage1": 0,
+          "missed_at_static_gate": 0,
+          "missed_at_hand_gate": 0,
+          "missed_at_stage2b": 9
+        },
+        "delay_counts": {
+          "already_armed_at_onset": 128,
+          "recovered_1_to_3_scans": 0,
+          "recovered_4plus_scans": 0,
+          "covered_by_lookback_or_near": 4,
+          "s1_or_gate_missed": 0
+        },
+        "by_intent": {
+          "knife_attack": {
+            "total": 132,
+            "caught": 123
+          }
+        },
+        "events_caught_total": 123,
+        "event_catch_rate": 0.9318,
+        "fa_episodes_per_min": 0.0,
+        "latency": {
+          "stage1_scan": {
+            "n": 1726,
+            "median_ms": 6.22,
+            "p95_ms": 15.61
+          },
+          "stage2a_frame": {
+            "n": 6538,
+            "median_ms": 5.05,
+            "p95_ms": 9.94
+          },
+          "stage2b_clip": {
+            "n": 1045,
+            "median_ms": 11.12,
+            "p95_ms": 27.43
+          }
+        }
+      },
+      "test14_normal_mixed": {
+        "takes": 1,
+        "total_frames": 8704,
+        "duration_min": 4.84,
+        "normal_min": 4.11,
+        "s1_scans": 871,
+        "s1_dets_total": 276,
+        "s1_accepted": 248,
+        "s1_discarded_total": 28,
+        "s1_fp_discarded_before_2a": 2,
+        "s1_onhand_discarded_before_2a": 26,
+        "s1_unk_discarded_before_2a": 0,
+        "s1_episodes_armed": 7,
+        "s1_episodes_blocked_by_static_gate": 24,
+        "clips_reached_2a": 450,
+        "clips_passed_to_2b": 443,
+        "clips_discarded_before_2b": 7,
+        "hand_gate_discard_far": 1,
+        "hand_gate_discard_no_person": 6,
+        "hand_gate_fp_clips_discarded": 6,
+        "hand_gate_violent_clips_discarded": 1,
+        "hand_gate_alarms_prevented": 0,
+        "final_violent_clips": 110,
+        "events_total": 10,
+        "events_caught_in_series": 10,
+        "events_caught_near_series": 0,
+        "events_missed": 0,
+        "false_detect_clips": 18,
+        "false_detect_episodes": 4,
+        "s1_disc_verdict": {
+          "static": 4,
+          "first_idle": 17,
+          "still_idle": 3,
+          "unconfirmed_idle": 4
+        },
+        "miss_causes": {
+          "missed_at_stage1": 0,
+          "missed_at_static_gate": 0,
+          "missed_at_hand_gate": 0,
+          "missed_at_stage2b": 0
+        },
+        "delay_counts": {
+          "already_armed_at_onset": 10,
+          "recovered_1_to_3_scans": 0,
+          "recovered_4plus_scans": 0,
+          "covered_by_lookback_or_near": 0,
+          "s1_or_gate_missed": 0
+        },
+        "by_intent": {
+          "violent_lookalike": {
+            "total": 10,
+            "caught": 10
+          }
+        },
+        "events_caught_total": 10,
+        "event_catch_rate": 1.0,
+        "fa_episodes_per_min": 0.97,
+        "latency": {
+          "stage1_scan": {
+            "n": 871,
+            "median_ms": 6.52,
+            "p95_ms": 17.97
+          },
+          "stage2a_frame": {
+            "n": 2840,
+            "median_ms": 5.03,
+            "p95_ms": 9.78
+          },
+          "stage2b_clip": {
+            "n": 443,
+            "median_ms": 10.99,
+            "p95_ms": 28.29
+          }
+        }
+      },
+      "test14": {
+        "takes": 12,
+        "total_frames": 25929,
+        "duration_min": 14.4,
+        "normal_min": 9.36,
+        "s1_scans": 2597,
+        "s1_dets_total": 988,
+        "s1_accepted": 928,
+        "s1_discarded_total": 60,
+        "s1_fp_discarded_before_2a": 2,
+        "s1_onhand_discarded_before_2a": 58,
+        "s1_unk_discarded_before_2a": 0,
+        "s1_episodes_armed": 20,
+        "s1_episodes_blocked_by_static_gate": 55,
+        "clips_reached_2a": 1498,
+        "clips_passed_to_2b": 1488,
+        "clips_discarded_before_2b": 10,
+        "hand_gate_discard_far": 3,
+        "hand_gate_discard_no_person": 7,
+        "hand_gate_fp_clips_discarded": 7,
+        "hand_gate_violent_clips_discarded": 3,
+        "hand_gate_alarms_prevented": 0,
+        "final_violent_clips": 514,
+        "events_total": 142,
+        "events_caught_in_series": 121,
+        "events_caught_near_series": 12,
+        "events_missed": 9,
+        "false_detect_clips": 18,
+        "false_detect_episodes": 4,
+        "s1_disc_verdict": {
+          "static": 6,
+          "first_idle": 33,
+          "still_idle": 4,
+          "unconfirmed_idle": 17
+        },
+        "miss_causes": {
+          "missed_at_stage1": 0,
+          "missed_at_static_gate": 0,
+          "missed_at_hand_gate": 0,
+          "missed_at_stage2b": 9
+        },
+        "delay_counts": {
+          "already_armed_at_onset": 138,
+          "recovered_1_to_3_scans": 0,
+          "recovered_4plus_scans": 0,
+          "covered_by_lookback_or_near": 4,
+          "s1_or_gate_missed": 0
+        },
+        "by_intent": {
+          "knife_attack": {
+            "total": 132,
+            "caught": 123
+          },
+          "violent_lookalike": {
+            "total": 10,
+            "caught": 10
+          }
+        },
+        "events_caught_total": 133,
+        "event_catch_rate": 0.9366,
+        "fa_episodes_per_min": 0.43,
+        "latency": {
+          "stage1_scan": {
+            "n": 2597,
+            "median_ms": 6.32,
+            "p95_ms": 16.98
+          },
+          "stage2a_frame": {
+            "n": 9378,
+            "median_ms": 5.04,
+            "p95_ms": 9.89
+          },
+          "stage2b_clip": {
+            "n": 1488,
+            "median_ms": 11.11,
+            "p95_ms": 27.74
+          }
+        }
+      },
+      "test31": {
+        "takes": 1,
+        "total_frames": 6521,
+        "duration_min": 3.62,
+        "normal_min": 1.92,
+        "s1_scans": 653,
+        "s1_dets_total": 476,
+        "s1_accepted": 464,
+        "s1_discarded_total": 12,
+        "s1_fp_discarded_before_2a": 0,
+        "s1_onhand_discarded_before_2a": 12,
+        "s1_unk_discarded_before_2a": 0,
+        "s1_episodes_armed": 1,
+        "s1_episodes_blocked_by_static_gate": 2,
+        "clips_reached_2a": 648,
+        "clips_passed_to_2b": 647,
+        "clips_discarded_before_2b": 1,
+        "hand_gate_discard_far": 0,
+        "hand_gate_discard_no_person": 1,
+        "hand_gate_fp_clips_discarded": 1,
+        "hand_gate_violent_clips_discarded": 0,
+        "hand_gate_alarms_prevented": 0,
+        "final_violent_clips": 175,
+        "events_total": 42,
+        "events_caught_in_series": 37,
+        "events_caught_near_series": 2,
+        "events_missed": 3,
+        "false_detect_clips": 3,
+        "false_detect_episodes": 2,
+        "s1_disc_verdict": {
+          "static": 10,
+          "first_idle": 1,
+          "still_idle": 1,
+          "unconfirmed_idle": 0
+        },
+        "miss_causes": {
+          "missed_at_stage1": 0,
+          "missed_at_static_gate": 0,
+          "missed_at_hand_gate": 0,
+          "missed_at_stage2b": 3
+        },
+        "delay_counts": {
+          "already_armed_at_onset": 41,
+          "recovered_1_to_3_scans": 0,
+          "recovered_4plus_scans": 0,
+          "covered_by_lookback_or_near": 1,
+          "s1_or_gate_missed": 0
+        },
+        "by_intent": {
+          "knife_attack": {
+            "total": 32,
+            "caught": 30
+          },
+          "violent_lookalike": {
+            "total": 10,
+            "caught": 9
+          }
+        },
+        "events_caught_total": 39,
+        "event_catch_rate": 0.9286,
+        "fa_episodes_per_min": 1.04,
+        "latency": {
+          "stage1_scan": {
+            "n": 653,
+            "median_ms": 6.42,
+            "p95_ms": 14.4
+          },
+          "stage2a_frame": {
+            "n": 3908,
+            "median_ms": 5.31,
+            "p95_ms": 10.65
+          },
+          "stage2b_clip": {
+            "n": 647,
+            "median_ms": 11.43,
+            "p95_ms": 39.43
+          }
+        }
+      },
+      "test_confuser": {
+        "takes": 10,
+        "total_frames": 12583,
+        "duration_min": 6.99,
+        "normal_min": 6.99,
+        "s1_scans": 1264,
+        "s1_dets_total": 22,
+        "s1_accepted": 0,
+        "s1_discarded_total": 22,
+        "s1_fp_discarded_before_2a": 22,
+        "s1_onhand_discarded_before_2a": 0,
+        "s1_unk_discarded_before_2a": 0,
+        "s1_episodes_armed": 0,
+        "s1_episodes_blocked_by_static_gate": 22,
+        "clips_reached_2a": 0,
+        "clips_passed_to_2b": 0,
+        "clips_discarded_before_2b": 0,
+        "hand_gate_discard_far": 0,
+        "hand_gate_discard_no_person": 0,
+        "hand_gate_fp_clips_discarded": 0,
+        "hand_gate_violent_clips_discarded": 0,
+        "hand_gate_alarms_prevented": 0,
+        "final_violent_clips": 0,
+        "events_total": 0,
+        "events_caught_in_series": 0,
+        "events_caught_near_series": 0,
+        "events_missed": 0,
+        "false_detect_clips": 0,
+        "false_detect_episodes": 0,
+        "s1_disc_verdict": {
+          "static": 0,
+          "first_idle": 17,
+          "still_idle": 0,
+          "unconfirmed_idle": 5
+        },
+        "miss_causes": {
+          "missed_at_stage1": 0,
+          "missed_at_static_gate": 0,
+          "missed_at_hand_gate": 0,
+          "missed_at_stage2b": 0
+        },
+        "delay_counts": {
+          "already_armed_at_onset": 0,
+          "recovered_1_to_3_scans": 0,
+          "recovered_4plus_scans": 0,
+          "covered_by_lookback_or_near": 0,
+          "s1_or_gate_missed": 0
+        },
+        "by_intent": {},
+        "events_caught_total": 0,
+        "event_catch_rate": null,
+        "fa_episodes_per_min": 0.0,
+        "clean_takes_zero_fa": 10,
+        "latency": {
+          "stage1_scan": {
+            "n": 1264,
+            "median_ms": 6.32,
+            "p95_ms": 18.81
+          },
+          "stage2a_frame": {
+            "n": 0,
+            "median_ms": null,
+            "p95_ms": null
+          },
+          "stage2b_clip": {
+            "n": 0,
+            "median_ms": null,
+            "p95_ms": null
+          }
+        }
+      },
+      "stress_put_down_table": {
+        "takes": 1,
+        "total_frames": 3402,
+        "duration_min": 1.89,
+        "normal_min": 1.89,
+        "s1_scans": 341,
+        "s1_dets_total": 114,
+        "s1_accepted": 80,
+        "s1_discarded_total": 34,
+        "s1_fp_discarded_before_2a": 4,
+        "s1_onhand_discarded_before_2a": 30,
+        "s1_unk_discarded_before_2a": 0,
+        "s1_episodes_armed": 9,
+        "s1_episodes_blocked_by_static_gate": 28,
+        "clips_reached_2a": 197,
+        "clips_passed_to_2b": 183,
+        "clips_discarded_before_2b": 14,
+        "hand_gate_discard_far": 5,
+        "hand_gate_discard_no_person": 9,
+        "hand_gate_fp_clips_discarded": 14,
+        "hand_gate_violent_clips_discarded": 0,
+        "hand_gate_alarms_prevented": 0,
+        "final_violent_clips": 0,
+        "events_total": 0,
+        "events_caught_in_series": 0,
+        "events_caught_near_series": 0,
+        "events_missed": 0,
+        "false_detect_clips": 0,
+        "false_detect_episodes": 0,
+        "s1_disc_verdict": {
+          "static": 6,
+          "first_idle": 15,
+          "still_idle": 0,
+          "unconfirmed_idle": 13
+        },
+        "miss_causes": {
+          "missed_at_stage1": 0,
+          "missed_at_static_gate": 0,
+          "missed_at_hand_gate": 0,
+          "missed_at_stage2b": 0
+        },
+        "delay_counts": {
+          "already_armed_at_onset": 0,
+          "recovered_1_to_3_scans": 0,
+          "recovered_4plus_scans": 0,
+          "covered_by_lookback_or_near": 0,
+          "s1_or_gate_missed": 0
+        },
+        "by_intent": {},
+        "events_caught_total": 0,
+        "event_catch_rate": null,
+        "fa_episodes_per_min": 0.0,
+        "latency": {
+          "stage1_scan": {
+            "n": 341,
+            "median_ms": 6.87,
+            "p95_ms": 13.11
+          },
+          "stage2a_frame": {
+            "n": 1357,
+            "median_ms": 5.57,
+            "p95_ms": 11.22
+          },
+          "stage2b_clip": {
+            "n": 183,
+            "median_ms": 11.99,
+            "p95_ms": 26.74
+          }
+        }
+      }
+    },
+    "tol_15": {
+      "test14_attacks": {
+        "takes": 11,
+        "total_frames": 17225,
+        "duration_min": 9.57,
+        "normal_min": 6.11,
+        "s1_scans": 1726,
+        "s1_dets_total": 712,
+        "s1_accepted": 680,
+        "s1_discarded_total": 32,
+        "s1_fp_discarded_before_2a": 0,
+        "s1_onhand_discarded_before_2a": 32,
+        "s1_unk_discarded_before_2a": 0,
+        "s1_episodes_armed": 13,
+        "s1_episodes_blocked_by_static_gate": 31,
+        "clips_reached_2a": 1048,
+        "clips_passed_to_2b": 1045,
+        "clips_discarded_before_2b": 3,
+        "hand_gate_discard_far": 2,
+        "hand_gate_discard_no_person": 1,
+        "hand_gate_fp_clips_discarded": 1,
+        "hand_gate_violent_clips_discarded": 2,
+        "hand_gate_alarms_prevented": 0,
+        "final_violent_clips": 404,
+        "events_total": 132,
+        "events_caught_in_series": 111,
+        "events_caught_near_series": 8,
+        "events_missed": 13,
+        "false_detect_clips": 2,
+        "false_detect_episodes": 1,
+        "s1_disc_verdict": {
+          "static": 2,
+          "first_idle": 16,
+          "still_idle": 1,
+          "unconfirmed_idle": 13
+        },
+        "miss_causes": {
+          "missed_at_stage1": 0,
+          "missed_at_static_gate": 0,
+          "missed_at_hand_gate": 0,
+          "missed_at_stage2b": 13
+        },
+        "delay_counts": {
+          "already_armed_at_onset": 128,
+          "recovered_1_to_3_scans": 0,
+          "recovered_4plus_scans": 0,
+          "covered_by_lookback_or_near": 4,
+          "s1_or_gate_missed": 0
+        },
+        "by_intent": {
+          "knife_attack": {
+            "total": 132,
+            "caught": 119
+          }
+        },
+        "events_caught_total": 119,
+        "event_catch_rate": 0.9015,
+        "fa_episodes_per_min": 0.16,
+        "latency": {
+          "stage1_scan": {
+            "n": 1726,
+            "median_ms": 6.22,
+            "p95_ms": 15.61
+          },
+          "stage2a_frame": {
+            "n": 6538,
+            "median_ms": 5.05,
+            "p95_ms": 9.94
+          },
+          "stage2b_clip": {
+            "n": 1045,
+            "median_ms": 11.12,
+            "p95_ms": 27.43
+          }
+        }
+      },
+      "test14_normal_mixed": {
+        "takes": 1,
+        "total_frames": 8704,
+        "duration_min": 4.84,
+        "normal_min": 4.2,
+        "s1_scans": 871,
+        "s1_dets_total": 276,
+        "s1_accepted": 248,
+        "s1_discarded_total": 28,
+        "s1_fp_discarded_before_2a": 2,
+        "s1_onhand_discarded_before_2a": 26,
+        "s1_unk_discarded_before_2a": 0,
+        "s1_episodes_armed": 7,
+        "s1_episodes_blocked_by_static_gate": 24,
+        "clips_reached_2a": 450,
+        "clips_passed_to_2b": 443,
+        "clips_discarded_before_2b": 7,
+        "hand_gate_discard_far": 1,
+        "hand_gate_discard_no_person": 6,
+        "hand_gate_fp_clips_discarded": 6,
+        "hand_gate_violent_clips_discarded": 1,
+        "hand_gate_alarms_prevented": 0,
+        "final_violent_clips": 110,
+        "events_total": 10,
+        "events_caught_in_series": 10,
+        "events_caught_near_series": 0,
+        "events_missed": 0,
+        "false_detect_clips": 20,
+        "false_detect_episodes": 5,
+        "s1_disc_verdict": {
+          "static": 4,
+          "first_idle": 17,
+          "still_idle": 3,
+          "unconfirmed_idle": 4
+        },
+        "miss_causes": {
+          "missed_at_stage1": 0,
+          "missed_at_static_gate": 0,
+          "missed_at_hand_gate": 0,
+          "missed_at_stage2b": 0
+        },
+        "delay_counts": {
+          "already_armed_at_onset": 10,
+          "recovered_1_to_3_scans": 0,
+          "recovered_4plus_scans": 0,
+          "covered_by_lookback_or_near": 0,
+          "s1_or_gate_missed": 0
+        },
+        "by_intent": {
+          "violent_lookalike": {
+            "total": 10,
+            "caught": 10
+          }
+        },
+        "events_caught_total": 10,
+        "event_catch_rate": 1.0,
+        "fa_episodes_per_min": 1.19,
+        "latency": {
+          "stage1_scan": {
+            "n": 871,
+            "median_ms": 6.52,
+            "p95_ms": 17.97
+          },
+          "stage2a_frame": {
+            "n": 2840,
+            "median_ms": 5.03,
+            "p95_ms": 9.78
+          },
+          "stage2b_clip": {
+            "n": 443,
+            "median_ms": 10.99,
+            "p95_ms": 28.29
+          }
+        }
+      },
+      "test14": {
+        "takes": 12,
+        "total_frames": 25929,
+        "duration_min": 14.4,
+        "normal_min": 10.31,
+        "s1_scans": 2597,
+        "s1_dets_total": 988,
+        "s1_accepted": 928,
+        "s1_discarded_total": 60,
+        "s1_fp_discarded_before_2a": 2,
+        "s1_onhand_discarded_before_2a": 58,
+        "s1_unk_discarded_before_2a": 0,
+        "s1_episodes_armed": 20,
+        "s1_episodes_blocked_by_static_gate": 55,
+        "clips_reached_2a": 1498,
+        "clips_passed_to_2b": 1488,
+        "clips_discarded_before_2b": 10,
+        "hand_gate_discard_far": 3,
+        "hand_gate_discard_no_person": 7,
+        "hand_gate_fp_clips_discarded": 7,
+        "hand_gate_violent_clips_discarded": 3,
+        "hand_gate_alarms_prevented": 0,
+        "final_violent_clips": 514,
+        "events_total": 142,
+        "events_caught_in_series": 121,
+        "events_caught_near_series": 8,
+        "events_missed": 13,
+        "false_detect_clips": 22,
+        "false_detect_episodes": 6,
+        "s1_disc_verdict": {
+          "static": 6,
+          "first_idle": 33,
+          "still_idle": 4,
+          "unconfirmed_idle": 17
+        },
+        "miss_causes": {
+          "missed_at_stage1": 0,
+          "missed_at_static_gate": 0,
+          "missed_at_hand_gate": 0,
+          "missed_at_stage2b": 13
+        },
+        "delay_counts": {
+          "already_armed_at_onset": 138,
+          "recovered_1_to_3_scans": 0,
+          "recovered_4plus_scans": 0,
+          "covered_by_lookback_or_near": 4,
+          "s1_or_gate_missed": 0
+        },
+        "by_intent": {
+          "knife_attack": {
+            "total": 132,
+            "caught": 119
+          },
+          "violent_lookalike": {
+            "total": 10,
+            "caught": 10
+          }
+        },
+        "events_caught_total": 129,
+        "event_catch_rate": 0.9085,
+        "fa_episodes_per_min": 0.58,
+        "latency": {
+          "stage1_scan": {
+            "n": 2597,
+            "median_ms": 6.32,
+            "p95_ms": 16.98
+          },
+          "stage2a_frame": {
+            "n": 9378,
+            "median_ms": 5.04,
+            "p95_ms": 9.89
+          },
+          "stage2b_clip": {
+            "n": 1488,
+            "median_ms": 11.11,
+            "p95_ms": 27.74
+          }
+        }
+      },
+      "test31": {
+        "takes": 1,
+        "total_frames": 6521,
+        "duration_min": 3.62,
+        "normal_min": 2.28,
+        "s1_scans": 653,
+        "s1_dets_total": 476,
+        "s1_accepted": 464,
+        "s1_discarded_total": 12,
+        "s1_fp_discarded_before_2a": 0,
+        "s1_onhand_discarded_before_2a": 12,
+        "s1_unk_discarded_before_2a": 0,
+        "s1_episodes_armed": 1,
+        "s1_episodes_blocked_by_static_gate": 2,
+        "clips_reached_2a": 648,
+        "clips_passed_to_2b": 647,
+        "clips_discarded_before_2b": 1,
+        "hand_gate_discard_far": 0,
+        "hand_gate_discard_no_person": 1,
+        "hand_gate_fp_clips_discarded": 1,
+        "hand_gate_violent_clips_discarded": 0,
+        "hand_gate_alarms_prevented": 0,
+        "final_violent_clips": 175,
+        "events_total": 42,
+        "events_caught_in_series": 37,
+        "events_caught_near_series": 1,
+        "events_missed": 4,
+        "false_detect_clips": 3,
+        "false_detect_episodes": 2,
+        "s1_disc_verdict": {
+          "static": 10,
+          "first_idle": 1,
+          "still_idle": 1,
+          "unconfirmed_idle": 0
+        },
+        "miss_causes": {
+          "missed_at_stage1": 0,
+          "missed_at_static_gate": 0,
+          "missed_at_hand_gate": 0,
+          "missed_at_stage2b": 4
+        },
+        "delay_counts": {
+          "already_armed_at_onset": 41,
+          "recovered_1_to_3_scans": 0,
+          "recovered_4plus_scans": 0,
+          "covered_by_lookback_or_near": 1,
+          "s1_or_gate_missed": 0
+        },
+        "by_intent": {
+          "knife_attack": {
+            "total": 32,
+            "caught": 29
+          },
+          "violent_lookalike": {
+            "total": 10,
+            "caught": 9
+          }
+        },
+        "events_caught_total": 38,
+        "event_catch_rate": 0.9048,
+        "fa_episodes_per_min": 0.88,
+        "latency": {
+          "stage1_scan": {
+            "n": 653,
+            "median_ms": 6.42,
+            "p95_ms": 14.4
+          },
+          "stage2a_frame": {
+            "n": 3908,
+            "median_ms": 5.31,
+            "p95_ms": 10.65
+          },
+          "stage2b_clip": {
+            "n": 647,
+            "median_ms": 11.43,
+            "p95_ms": 39.43
+          }
+        }
+      },
+      "test_confuser": {
+        "takes": 10,
+        "total_frames": 12583,
+        "duration_min": 6.99,
+        "normal_min": 6.99,
+        "s1_scans": 1264,
+        "s1_dets_total": 22,
+        "s1_accepted": 0,
+        "s1_discarded_total": 22,
+        "s1_fp_discarded_before_2a": 22,
+        "s1_onhand_discarded_before_2a": 0,
+        "s1_unk_discarded_before_2a": 0,
+        "s1_episodes_armed": 0,
+        "s1_episodes_blocked_by_static_gate": 22,
+        "clips_reached_2a": 0,
+        "clips_passed_to_2b": 0,
+        "clips_discarded_before_2b": 0,
+        "hand_gate_discard_far": 0,
+        "hand_gate_discard_no_person": 0,
+        "hand_gate_fp_clips_discarded": 0,
+        "hand_gate_violent_clips_discarded": 0,
+        "hand_gate_alarms_prevented": 0,
+        "final_violent_clips": 0,
+        "events_total": 0,
+        "events_caught_in_series": 0,
+        "events_caught_near_series": 0,
+        "events_missed": 0,
+        "false_detect_clips": 0,
+        "false_detect_episodes": 0,
+        "s1_disc_verdict": {
+          "static": 0,
+          "first_idle": 17,
+          "still_idle": 0,
+          "unconfirmed_idle": 5
+        },
+        "miss_causes": {
+          "missed_at_stage1": 0,
+          "missed_at_static_gate": 0,
+          "missed_at_hand_gate": 0,
+          "missed_at_stage2b": 0
+        },
+        "delay_counts": {
+          "already_armed_at_onset": 0,
+          "recovered_1_to_3_scans": 0,
+          "recovered_4plus_scans": 0,
+          "covered_by_lookback_or_near": 0,
+          "s1_or_gate_missed": 0
+        },
+        "by_intent": {},
+        "events_caught_total": 0,
+        "event_catch_rate": null,
+        "fa_episodes_per_min": 0.0,
+        "clean_takes_zero_fa": 10,
+        "latency": {
+          "stage1_scan": {
+            "n": 1264,
+            "median_ms": 6.32,
+            "p95_ms": 18.81
+          },
+          "stage2a_frame": {
+            "n": 0,
+            "median_ms": null,
+            "p95_ms": null
+          },
+          "stage2b_clip": {
+            "n": 0,
+            "median_ms": null,
+            "p95_ms": null
+          }
+        }
+      },
+      "stress_put_down_table": {
+        "takes": 1,
+        "total_frames": 3402,
+        "duration_min": 1.89,
+        "normal_min": 1.89,
+        "s1_scans": 341,
+        "s1_dets_total": 114,
+        "s1_accepted": 80,
+        "s1_discarded_total": 34,
+        "s1_fp_discarded_before_2a": 4,
+        "s1_onhand_discarded_before_2a": 30,
+        "s1_unk_discarded_before_2a": 0,
+        "s1_episodes_armed": 9,
+        "s1_episodes_blocked_by_static_gate": 28,
+        "clips_reached_2a": 197,
+        "clips_passed_to_2b": 183,
+        "clips_discarded_before_2b": 14,
+        "hand_gate_discard_far": 5,
+        "hand_gate_discard_no_person": 9,
+        "hand_gate_fp_clips_discarded": 14,
+        "hand_gate_violent_clips_discarded": 0,
+        "hand_gate_alarms_prevented": 0,
+        "final_violent_clips": 0,
+        "events_total": 0,
+        "events_caught_in_series": 0,
+        "events_caught_near_series": 0,
+        "events_missed": 0,
+        "false_detect_clips": 0,
+        "false_detect_episodes": 0,
+        "s1_disc_verdict": {
+          "static": 6,
+          "first_idle": 15,
+          "still_idle": 0,
+          "unconfirmed_idle": 13
+        },
+        "miss_causes": {
+          "missed_at_stage1": 0,
+          "missed_at_static_gate": 0,
+          "missed_at_hand_gate": 0,
+          "missed_at_stage2b": 0
+        },
+        "delay_counts": {
+          "already_armed_at_onset": 0,
+          "recovered_1_to_3_scans": 0,
+          "recovered_4plus_scans": 0,
+          "covered_by_lookback_or_near": 0,
+          "s1_or_gate_missed": 0
+        },
+        "by_intent": {},
+        "events_caught_total": 0,
+        "event_catch_rate": null,
+        "fa_episodes_per_min": 0.0,
+        "latency": {
+          "stage1_scan": {
+            "n": 341,
+            "median_ms": 6.87,
+            "p95_ms": 13.11
+          },
+          "stage2a_frame": {
+            "n": 1357,
+            "median_ms": 5.57,
+            "p95_ms": 11.22
+          },
+          "stage2b_clip": {
+            "n": 183,
+            "median_ms": 11.99,
+            "p95_ms": 26.74
+          }
+        }
+      }
+    },
+    "tol_0": {
+      "test14_attacks": {
+        "takes": 11,
+        "total_frames": 17225,
+        "duration_min": 9.57,
+        "normal_min": 8.13,
+        "s1_scans": 1726,
+        "s1_dets_total": 712,
+        "s1_accepted": 680,
+        "s1_discarded_total": 32,
+        "s1_fp_discarded_before_2a": 0,
+        "s1_onhand_discarded_before_2a": 32,
+        "s1_unk_discarded_before_2a": 0,
+        "s1_episodes_armed": 13,
+        "s1_episodes_blocked_by_static_gate": 31,
+        "clips_reached_2a": 1048,
+        "clips_passed_to_2b": 1045,
+        "clips_discarded_before_2b": 3,
+        "hand_gate_discard_far": 2,
+        "hand_gate_discard_no_person": 1,
+        "hand_gate_fp_clips_discarded": 1,
+        "hand_gate_violent_clips_discarded": 2,
+        "hand_gate_alarms_prevented": 0,
+        "final_violent_clips": 404,
+        "events_total": 132,
+        "events_caught_in_series": 111,
+        "events_caught_near_series": 0,
+        "events_missed": 21,
+        "false_detect_clips": 5,
+        "false_detect_episodes": 2,
+        "s1_disc_verdict": {
+          "static": 2,
+          "first_idle": 16,
+          "still_idle": 1,
+          "unconfirmed_idle": 13
+        },
+        "miss_causes": {
+          "missed_at_stage1": 0,
+          "missed_at_static_gate": 1,
+          "missed_at_hand_gate": 0,
+          "missed_at_stage2b": 20
+        },
+        "delay_counts": {
+          "already_armed_at_onset": 128,
+          "recovered_1_to_3_scans": 0,
+          "recovered_4plus_scans": 0,
+          "covered_by_lookback_or_near": 3,
+          "s1_or_gate_missed": 1
+        },
+        "by_intent": {
+          "knife_attack": {
+            "total": 132,
+            "caught": 111
+          }
+        },
+        "events_caught_total": 111,
+        "event_catch_rate": 0.8409,
+        "fa_episodes_per_min": 0.25,
+        "latency": {
+          "stage1_scan": {
+            "n": 1726,
+            "median_ms": 6.22,
+            "p95_ms": 15.61
+          },
+          "stage2a_frame": {
+            "n": 6538,
+            "median_ms": 5.05,
+            "p95_ms": 9.94
+          },
+          "stage2b_clip": {
+            "n": 1045,
+            "median_ms": 11.12,
+            "p95_ms": 27.43
+          }
+        }
+      },
+      "test14_normal_mixed": {
+        "takes": 1,
+        "total_frames": 8704,
+        "duration_min": 4.84,
+        "normal_min": 4.33,
+        "s1_scans": 871,
+        "s1_dets_total": 276,
+        "s1_accepted": 248,
+        "s1_discarded_total": 28,
+        "s1_fp_discarded_before_2a": 2,
+        "s1_onhand_discarded_before_2a": 26,
+        "s1_unk_discarded_before_2a": 0,
+        "s1_episodes_armed": 7,
+        "s1_episodes_blocked_by_static_gate": 24,
+        "clips_reached_2a": 450,
+        "clips_passed_to_2b": 443,
+        "clips_discarded_before_2b": 7,
+        "hand_gate_discard_far": 1,
+        "hand_gate_discard_no_person": 6,
+        "hand_gate_fp_clips_discarded": 6,
+        "hand_gate_violent_clips_discarded": 1,
+        "hand_gate_alarms_prevented": 0,
+        "final_violent_clips": 110,
+        "events_total": 10,
+        "events_caught_in_series": 10,
+        "events_caught_near_series": 0,
+        "events_missed": 0,
+        "false_detect_clips": 23,
+        "false_detect_episodes": 5,
+        "s1_disc_verdict": {
+          "static": 4,
+          "first_idle": 17,
+          "still_idle": 3,
+          "unconfirmed_idle": 4
+        },
+        "miss_causes": {
+          "missed_at_stage1": 0,
+          "missed_at_static_gate": 0,
+          "missed_at_hand_gate": 0,
+          "missed_at_stage2b": 0
+        },
+        "delay_counts": {
+          "already_armed_at_onset": 10,
+          "recovered_1_to_3_scans": 0,
+          "recovered_4plus_scans": 0,
+          "covered_by_lookback_or_near": 0,
+          "s1_or_gate_missed": 0
+        },
+        "by_intent": {
+          "violent_lookalike": {
+            "total": 10,
+            "caught": 10
+          }
+        },
+        "events_caught_total": 10,
+        "event_catch_rate": 1.0,
+        "fa_episodes_per_min": 1.15,
+        "latency": {
+          "stage1_scan": {
+            "n": 871,
+            "median_ms": 6.52,
+            "p95_ms": 17.97
+          },
+          "stage2a_frame": {
+            "n": 2840,
+            "median_ms": 5.03,
+            "p95_ms": 9.78
+          },
+          "stage2b_clip": {
+            "n": 443,
+            "median_ms": 10.99,
+            "p95_ms": 28.29
+          }
+        }
+      },
+      "test14": {
+        "takes": 12,
+        "total_frames": 25929,
+        "duration_min": 14.4,
+        "normal_min": 12.46,
+        "s1_scans": 2597,
+        "s1_dets_total": 988,
+        "s1_accepted": 928,
+        "s1_discarded_total": 60,
+        "s1_fp_discarded_before_2a": 2,
+        "s1_onhand_discarded_before_2a": 58,
+        "s1_unk_discarded_before_2a": 0,
+        "s1_episodes_armed": 20,
+        "s1_episodes_blocked_by_static_gate": 55,
+        "clips_reached_2a": 1498,
+        "clips_passed_to_2b": 1488,
+        "clips_discarded_before_2b": 10,
+        "hand_gate_discard_far": 3,
+        "hand_gate_discard_no_person": 7,
+        "hand_gate_fp_clips_discarded": 7,
+        "hand_gate_violent_clips_discarded": 3,
+        "hand_gate_alarms_prevented": 0,
+        "final_violent_clips": 514,
+        "events_total": 142,
+        "events_caught_in_series": 121,
+        "events_caught_near_series": 0,
+        "events_missed": 21,
+        "false_detect_clips": 28,
+        "false_detect_episodes": 7,
+        "s1_disc_verdict": {
+          "static": 6,
+          "first_idle": 33,
+          "still_idle": 4,
+          "unconfirmed_idle": 17
+        },
+        "miss_causes": {
+          "missed_at_stage1": 0,
+          "missed_at_static_gate": 1,
+          "missed_at_hand_gate": 0,
+          "missed_at_stage2b": 20
+        },
+        "delay_counts": {
+          "already_armed_at_onset": 138,
+          "recovered_1_to_3_scans": 0,
+          "recovered_4plus_scans": 0,
+          "covered_by_lookback_or_near": 3,
+          "s1_or_gate_missed": 1
+        },
+        "by_intent": {
+          "knife_attack": {
+            "total": 132,
+            "caught": 111
+          },
+          "violent_lookalike": {
+            "total": 10,
+            "caught": 10
+          }
+        },
+        "events_caught_total": 121,
+        "event_catch_rate": 0.8521,
+        "fa_episodes_per_min": 0.56,
+        "latency": {
+          "stage1_scan": {
+            "n": 2597,
+            "median_ms": 6.32,
+            "p95_ms": 16.98
+          },
+          "stage2a_frame": {
+            "n": 9378,
+            "median_ms": 5.04,
+            "p95_ms": 9.89
+          },
+          "stage2b_clip": {
+            "n": 1488,
+            "median_ms": 11.11,
+            "p95_ms": 27.74
+          }
+        }
+      },
+      "test31": {
+        "takes": 1,
+        "total_frames": 6521,
+        "duration_min": 3.62,
+        "normal_min": 2.87,
+        "s1_scans": 653,
+        "s1_dets_total": 476,
+        "s1_accepted": 464,
+        "s1_discarded_total": 12,
+        "s1_fp_discarded_before_2a": 0,
+        "s1_onhand_discarded_before_2a": 12,
+        "s1_unk_discarded_before_2a": 0,
+        "s1_episodes_armed": 1,
+        "s1_episodes_blocked_by_static_gate": 2,
+        "clips_reached_2a": 648,
+        "clips_passed_to_2b": 647,
+        "clips_discarded_before_2b": 1,
+        "hand_gate_discard_far": 0,
+        "hand_gate_discard_no_person": 1,
+        "hand_gate_fp_clips_discarded": 1,
+        "hand_gate_violent_clips_discarded": 0,
+        "hand_gate_alarms_prevented": 0,
+        "final_violent_clips": 175,
+        "events_total": 42,
+        "events_caught_in_series": 37,
+        "events_caught_near_series": 0,
+        "events_missed": 5,
+        "false_detect_clips": 4,
+        "false_detect_episodes": 3,
+        "s1_disc_verdict": {
+          "static": 10,
+          "first_idle": 1,
+          "still_idle": 1,
+          "unconfirmed_idle": 0
+        },
+        "miss_causes": {
+          "missed_at_stage1": 0,
+          "missed_at_static_gate": 0,
+          "missed_at_hand_gate": 0,
+          "missed_at_stage2b": 5
+        },
+        "delay_counts": {
+          "already_armed_at_onset": 41,
+          "recovered_1_to_3_scans": 0,
+          "recovered_4plus_scans": 0,
+          "covered_by_lookback_or_near": 1,
+          "s1_or_gate_missed": 0
+        },
+        "by_intent": {
+          "knife_attack": {
+            "total": 32,
+            "caught": 28
+          },
+          "violent_lookalike": {
+            "total": 10,
+            "caught": 9
+          }
+        },
+        "events_caught_total": 37,
+        "event_catch_rate": 0.881,
+        "fa_episodes_per_min": 1.05,
+        "latency": {
+          "stage1_scan": {
+            "n": 653,
+            "median_ms": 6.42,
+            "p95_ms": 14.4
+          },
+          "stage2a_frame": {
+            "n": 3908,
+            "median_ms": 5.31,
+            "p95_ms": 10.65
+          },
+          "stage2b_clip": {
+            "n": 647,
+            "median_ms": 11.43,
+            "p95_ms": 39.43
+          }
+        }
+      },
+      "test_confuser": {
+        "takes": 10,
+        "total_frames": 12583,
+        "duration_min": 6.99,
+        "normal_min": 6.99,
+        "s1_scans": 1264,
+        "s1_dets_total": 22,
+        "s1_accepted": 0,
+        "s1_discarded_total": 22,
+        "s1_fp_discarded_before_2a": 22,
+        "s1_onhand_discarded_before_2a": 0,
+        "s1_unk_discarded_before_2a": 0,
+        "s1_episodes_armed": 0,
+        "s1_episodes_blocked_by_static_gate": 22,
+        "clips_reached_2a": 0,
+        "clips_passed_to_2b": 0,
+        "clips_discarded_before_2b": 0,
+        "hand_gate_discard_far": 0,
+        "hand_gate_discard_no_person": 0,
+        "hand_gate_fp_clips_discarded": 0,
+        "hand_gate_violent_clips_discarded": 0,
+        "hand_gate_alarms_prevented": 0,
+        "final_violent_clips": 0,
+        "events_total": 0,
+        "events_caught_in_series": 0,
+        "events_caught_near_series": 0,
+        "events_missed": 0,
+        "false_detect_clips": 0,
+        "false_detect_episodes": 0,
+        "s1_disc_verdict": {
+          "static": 0,
+          "first_idle": 17,
+          "still_idle": 0,
+          "unconfirmed_idle": 5
+        },
+        "miss_causes": {
+          "missed_at_stage1": 0,
+          "missed_at_static_gate": 0,
+          "missed_at_hand_gate": 0,
+          "missed_at_stage2b": 0
+        },
+        "delay_counts": {
+          "already_armed_at_onset": 0,
+          "recovered_1_to_3_scans": 0,
+          "recovered_4plus_scans": 0,
+          "covered_by_lookback_or_near": 0,
+          "s1_or_gate_missed": 0
+        },
+        "by_intent": {},
+        "events_caught_total": 0,
+        "event_catch_rate": null,
+        "fa_episodes_per_min": 0.0,
+        "clean_takes_zero_fa": 10,
+        "latency": {
+          "stage1_scan": {
+            "n": 1264,
+            "median_ms": 6.32,
+            "p95_ms": 18.81
+          },
+          "stage2a_frame": {
+            "n": 0,
+            "median_ms": null,
+            "p95_ms": null
+          },
+          "stage2b_clip": {
+            "n": 0,
+            "median_ms": null,
+            "p95_ms": null
+          }
+        }
+      },
+      "stress_put_down_table": {
+        "takes": 1,
+        "total_frames": 3402,
+        "duration_min": 1.89,
+        "normal_min": 1.89,
+        "s1_scans": 341,
+        "s1_dets_total": 114,
+        "s1_accepted": 80,
+        "s1_discarded_total": 34,
+        "s1_fp_discarded_before_2a": 4,
+        "s1_onhand_discarded_before_2a": 30,
+        "s1_unk_discarded_before_2a": 0,
+        "s1_episodes_armed": 9,
+        "s1_episodes_blocked_by_static_gate": 28,
+        "clips_reached_2a": 197,
+        "clips_passed_to_2b": 183,
+        "clips_discarded_before_2b": 14,
+        "hand_gate_discard_far": 5,
+        "hand_gate_discard_no_person": 9,
+        "hand_gate_fp_clips_discarded": 14,
+        "hand_gate_violent_clips_discarded": 0,
+        "hand_gate_alarms_prevented": 0,
+        "final_violent_clips": 0,
+        "events_total": 0,
+        "events_caught_in_series": 0,
+        "events_caught_near_series": 0,
+        "events_missed": 0,
+        "false_detect_clips": 0,
+        "false_detect_episodes": 0,
+        "s1_disc_verdict": {
+          "static": 6,
+          "first_idle": 15,
+          "still_idle": 0,
+          "unconfirmed_idle": 13
+        },
+        "miss_causes": {
+          "missed_at_stage1": 0,
+          "missed_at_static_gate": 0,
+          "missed_at_hand_gate": 0,
+          "missed_at_stage2b": 0
+        },
+        "delay_counts": {
+          "already_armed_at_onset": 0,
+          "recovered_1_to_3_scans": 0,
+          "recovered_4plus_scans": 0,
+          "covered_by_lookback_or_near": 0,
+          "s1_or_gate_missed": 0
+        },
+        "by_intent": {},
+        "events_caught_total": 0,
+        "event_catch_rate": null,
+        "fa_episodes_per_min": 0.0,
+        "latency": {
+          "stage1_scan": {
+            "n": 341,
+            "median_ms": 6.87,
+            "p95_ms": 13.11
+          },
+          "stage2a_frame": {
+            "n": 1357,
+            "median_ms": 5.57,
+            "p95_ms": 11.22
+          },
+          "stage2b_clip": {
+            "n": 183,
+            "median_ms": 11.99,
+            "p95_ms": 26.74
+          }
+        }
+      }
+    }
+  },
+  "per_take": [
+    {
+      "clip_id": "2026-10-31__002_checkerboard_142846",
+      "group": "test31",
+      "has_knife": true,
+      "total_frames": 6521,
+      "duration_s": 217.37,
+      "s1_scans": 653,
+      "s1_dets_total": 476,
+      "s1_accepted": 464,
+      "s1_discarded_total": 12,
+      "s1_disc_verdict": {
+        "static": 10,
+        "first_idle": 1,
+        "still_idle": 1,
+        "unconfirmed_idle": 0
+      },
+      "s1_fp_discarded_before_2a": 0,
+      "s1_onhand_discarded_before_2a": 12,
+      "s1_unk_discarded_before_2a": 0,
+      "s1_episodes_armed": 1,
+      "s1_episodes_blocked_by_static_gate": 2,
+      "clips_reached_2a": 648,
+      "clips_passed_to_2b": 647,
+      "clips_discarded_before_2b": 1,
+      "hand_gate_discard_far": 0,
+      "hand_gate_discard_no_person": 1,
+      "hand_gate_fp_clips_discarded": 1,
+      "hand_gate_violent_clips_discarded": 0,
+      "hand_gate_alarms_prevented": 0,
+      "final_violent_clips": 175,
+      "events_total": 42,
+      "events_caught_in_series": 37,
+      "events_caught_near_series": 2,
+      "events_missed": 3,
+      "miss_causes": {
+        "missed_at_stage1": 0,
+        "missed_at_static_gate": 0,
+        "missed_at_hand_gate": 0,
+        "missed_at_stage2b": 3
+      },
+      "by_intent": {
+        "knife_attack": {
+          "total": 32,
+          "caught": 30
+        },
+        "violent_lookalike": {
+          "total": 10,
+          "caught": 9
+        }
+      },
+      "delay_counts": {
+        "already_armed_at_onset": 41,
+        "recovered_1_to_3_scans": 0,
+        "recovered_4plus_scans": 0,
+        "covered_by_lookback_or_near": 1,
+        "s1_or_gate_missed": 0
+      },
+      "false_detect_clips": 3,
+      "false_detect_episodes": 2,
+      "normal_min": 1.9177777777777778,
+      "missed_events": [
+        {
+          "event_idx": 6,
+          "clear_start": 2932,
+          "violent_end": 2951,
+          "source_intent": "violent_lookalike",
+          "action_class": "swing",
+          "status": "missed",
+          "miss_cause": "missed_at_stage2b",
+          "delay_cat": "already_armed_at_onset"
+        },
+        {
+          "event_idx": 7,
+          "clear_start": 3202,
+          "violent_end": 3218,
+          "source_intent": "knife_attack",
+          "action_class": "thrust",
+          "status": "missed",
+          "miss_cause": "missed_at_stage2b",
+          "delay_cat": "already_armed_at_onset"
+        },
+        {
+          "event_idx": 32,
+          "clear_start": 5048,
+          "violent_end": 5064,
+          "source_intent": "knife_attack",
+          "action_class": "thrust",
+          "status": "missed",
+          "miss_cause": "missed_at_stage2b",
+          "delay_cat": "already_armed_at_onset"
+        }
+      ]
+    },
+    {
+      "clip_id": "2026-11-14__025_test_thrust_chest_112732",
+      "group": "test14",
+      "has_knife": true,
+      "total_frames": 968,
+      "duration_s": 32.27,
+      "s1_scans": 97,
+      "s1_dets_total": 70,
+      "s1_accepted": 68,
+      "s1_discarded_total": 2,
+      "s1_disc_verdict": {
+        "static": 0,
+        "first_idle": 1,
+        "still_idle": 0,
+        "unconfirmed_idle": 1
+      },
+      "s1_fp_discarded_before_2a": 0,
+      "s1_onhand_discarded_before_2a": 2,
+      "s1_unk_discarded_before_2a": 0,
+      "s1_episodes_armed": 1,
+      "s1_episodes_blocked_by_static_gate": 2,
+      "clips_reached_2a": 92,
+      "clips_passed_to_2b": 92,
+      "clips_discarded_before_2b": 0,
+      "hand_gate_discard_far": 0,
+      "hand_gate_discard_no_person": 0,
+      "hand_gate_fp_clips_discarded": 0,
+      "hand_gate_violent_clips_discarded": 0,
+      "hand_gate_alarms_prevented": 0,
+      "final_violent_clips": 33,
+      "events_total": 8,
+      "events_caught_in_series": 7,
+      "events_caught_near_series": 0,
+      "events_missed": 1,
+      "miss_causes": {
+        "missed_at_stage1": 0,
+        "missed_at_static_gate": 0,
+        "missed_at_hand_gate": 0,
+        "missed_at_stage2b": 1
+      },
+      "by_intent": {
+        "knife_attack": {
+          "total": 8,
+          "caught": 7
+        }
+      },
+      "delay_counts": {
+        "already_armed_at_onset": 8,
+        "recovered_1_to_3_scans": 0,
+        "recovered_4plus_scans": 0,
+        "covered_by_lookback_or_near": 0,
+        "s1_or_gate_missed": 0
+      },
+      "false_detect_clips": 0,
+      "false_detect_episodes": 0,
+      "normal_min": 0.16333333333333333,
+      "missed_events": [
+        {
+          "event_idx": 4,
+          "clear_start": 584,
+          "violent_end": 604,
+          "source_intent": "knife_attack",
+          "action_class": "thrust",
+          "status": "missed",
+          "miss_cause": "missed_at_stage2b",
+          "delay_cat": "already_armed_at_onset"
+        }
+      ]
+    },
+    {
+      "clip_id": "2026-11-14__026_test_thrust_chest_112806",
+      "group": "test14",
+      "has_knife": true,
+      "total_frames": 533,
+      "duration_s": 17.77,
+      "s1_scans": 54,
+      "s1_dets_total": 39,
+      "s1_accepted": 37,
+      "s1_discarded_total": 2,
+      "s1_disc_verdict": {
+        "static": 0,
+        "first_idle": 1,
+        "still_idle": 0,
+        "unconfirmed_idle": 1
+      },
+      "s1_fp_discarded_before_2a": 0,
+      "s1_onhand_discarded_before_2a": 2,
+      "s1_unk_discarded_before_2a": 0,
+      "s1_episodes_armed": 1,
+      "s1_episodes_blocked_by_static_gate": 2,
+      "clips_reached_2a": 47,
+      "clips_passed_to_2b": 47,
+      "clips_discarded_before_2b": 0,
+      "hand_gate_discard_far": 0,
+      "hand_gate_discard_no_person": 0,
+      "hand_gate_fp_clips_discarded": 0,
+      "hand_gate_violent_clips_discarded": 0,
+      "hand_gate_alarms_prevented": 0,
+      "final_violent_clips": 15,
+      "events_total": 4,
+      "events_caught_in_series": 4,
+      "events_caught_near_series": 0,
+      "events_missed": 0,
+      "miss_causes": {
+        "missed_at_stage1": 0,
+        "missed_at_static_gate": 0,
+        "missed_at_hand_gate": 0,
+        "missed_at_stage2b": 0
+      },
+      "by_intent": {
+        "knife_attack": {
+          "total": 4,
+          "caught": 4
+        }
+      },
+      "delay_counts": {
+        "already_armed_at_onset": 4,
+        "recovered_1_to_3_scans": 0,
+        "recovered_4plus_scans": 0,
+        "covered_by_lookback_or_near": 0,
+        "s1_or_gate_missed": 0
+      },
+      "false_detect_clips": 0,
+      "false_detect_episodes": 0,
+      "normal_min": 0.10944444444444444,
+      "missed_events": []
+    },
+    {
+      "clip_id": "2026-11-14__027_test_thrust_chest_112832",
+      "group": "test14",
+      "has_knife": true,
+      "total_frames": 3669,
+      "duration_s": 122.3,
+      "s1_scans": 367,
+      "s1_dets_total": 34,
+      "s1_accepted": 26,
+      "s1_discarded_total": 8,
+      "s1_disc_verdict": {
+        "static": 1,
+        "first_idle": 4,
+        "still_idle": 1,
+        "unconfirmed_idle": 2
+      },
+      "s1_fp_discarded_before_2a": 0,
+      "s1_onhand_discarded_before_2a": 8,
+      "s1_unk_discarded_before_2a": 0,
+      "s1_episodes_armed": 2,
+      "s1_episodes_blocked_by_static_gate": 8,
+      "clips_reached_2a": 55,
+      "clips_passed_to_2b": 55,
+      "clips_discarded_before_2b": 0,
+      "hand_gate_discard_far": 0,
+      "hand_gate_discard_no_person": 0,
+      "hand_gate_fp_clips_discarded": 0,
+      "hand_gate_violent_clips_discarded": 0,
+      "hand_gate_alarms_prevented": 0,
+      "final_violent_clips": 10,
+      "events_total": 2,
+      "events_caught_in_series": 2,
+      "events_caught_near_series": 0,
+      "events_missed": 0,
+      "miss_causes": {
+        "missed_at_stage1": 0,
+        "missed_at_static_gate": 0,
+        "missed_at_hand_gate": 0,
+        "missed_at_stage2b": 0
+      },
+      "by_intent": {
+        "knife_attack": {
+          "total": 2,
+          "caught": 2
+        }
+      },
+      "delay_counts": {
+        "already_armed_at_onset": 2,
+        "recovered_1_to_3_scans": 0,
+        "recovered_4plus_scans": 0,
+        "covered_by_lookback_or_near": 0,
+        "s1_or_gate_missed": 0
+      },
+      "false_detect_clips": 0,
+      "false_detect_episodes": 0,
+      "normal_min": 1.9383333333333332,
+      "missed_events": []
+    },
+    {
+      "clip_id": "2026-11-14__028_test_thrust_chest_125605",
+      "group": "test14",
+      "has_knife": true,
+      "total_frames": 1030,
+      "duration_s": 34.33,
+      "s1_scans": 103,
+      "s1_dets_total": 51,
+      "s1_accepted": 48,
+      "s1_discarded_total": 3,
+      "s1_disc_verdict": {
+        "static": 1,
+        "first_idle": 1,
+        "still_idle": 0,
+        "unconfirmed_idle": 1
+      },
+      "s1_fp_discarded_before_2a": 0,
+      "s1_onhand_discarded_before_2a": 3,
+      "s1_unk_discarded_before_2a": 0,
+      "s1_episodes_armed": 1,
+      "s1_episodes_blocked_by_static_gate": 2,
+      "clips_reached_2a": 66,
+      "clips_passed_to_2b": 66,
+      "clips_discarded_before_2b": 0,
+      "hand_gate_discard_far": 0,
+      "hand_gate_discard_no_person": 0,
+      "hand_gate_fp_clips_discarded": 0,
+      "hand_gate_violent_clips_discarded": 0,
+      "hand_gate_alarms_prevented": 0,
+      "final_violent_clips": 42,
+      "events_total": 10,
+      "events_caught_in_series": 10,
+      "events_caught_near_series": 0,
+      "events_missed": 0,
+      "miss_causes": {
+        "missed_at_stage1": 0,
+        "missed_at_static_gate": 0,
+        "missed_at_hand_gate": 0,
+        "missed_at_stage2b": 0
+      },
+      "by_intent": {
+        "knife_attack": {
+          "total": 10,
+          "caught": 10
+        }
+      },
+      "delay_counts": {
+        "already_armed_at_onset": 10,
+        "recovered_1_to_3_scans": 0,
+        "recovered_4plus_scans": 0,
+        "covered_by_lookback_or_near": 0,
+        "s1_or_gate_missed": 0
+      },
+      "false_detect_clips": 0,
+      "false_detect_episodes": 0,
+      "normal_min": 0.26944444444444443,
+      "missed_events": []
+    },
+    {
+      "clip_id": "2026-11-14__029_test_thrust_chest_125644",
+      "group": "test14",
+      "has_knife": true,
+      "total_frames": 1126,
+      "duration_s": 37.53,
+      "s1_scans": 113,
+      "s1_dets_total": 55,
+      "s1_accepted": 53,
+      "s1_discarded_total": 2,
+      "s1_disc_verdict": {
+        "static": 0,
+        "first_idle": 1,
+        "still_idle": 0,
+        "unconfirmed_idle": 1
+      },
+      "s1_fp_discarded_before_2a": 0,
+      "s1_onhand_discarded_before_2a": 2,
+      "s1_unk_discarded_before_2a": 0,
+      "s1_episodes_armed": 1,
+      "s1_episodes_blocked_by_static_gate": 2,
+      "clips_reached_2a": 75,
+      "clips_passed_to_2b": 75,
+      "clips_discarded_before_2b": 0,
+      "hand_gate_discard_far": 0,
+      "hand_gate_discard_no_person": 0,
+      "hand_gate_fp_clips_discarded": 0,
+      "hand_gate_violent_clips_discarded": 0,
+      "hand_gate_alarms_prevented": 0,
+      "final_violent_clips": 28,
+      "events_total": 12,
+      "events_caught_in_series": 10,
+      "events_caught_near_series": 1,
+      "events_missed": 1,
+      "miss_causes": {
+        "missed_at_stage1": 0,
+        "missed_at_static_gate": 0,
+        "missed_at_hand_gate": 0,
+        "missed_at_stage2b": 1
+      },
+      "by_intent": {
+        "knife_attack": {
+          "total": 12,
+          "caught": 11
+        }
+      },
+      "delay_counts": {
+        "already_armed_at_onset": 12,
+        "recovered_1_to_3_scans": 0,
+        "recovered_4plus_scans": 0,
+        "covered_by_lookback_or_near": 0,
+        "s1_or_gate_missed": 0
+      },
+      "false_detect_clips": 0,
+      "false_detect_episodes": 0,
+      "normal_min": 0.27444444444444444,
+      "missed_events": [
+        {
+          "event_idx": 8,
+          "clear_start": 611,
+          "violent_end": 632,
+          "source_intent": "knife_attack",
+          "action_class": "thrust",
+          "status": "missed",
+          "miss_cause": "missed_at_stage2b",
+          "delay_cat": "already_armed_at_onset"
+        }
+      ]
+    },
+    {
+      "clip_id": "2026-11-14__030_test_thrust_low_125734",
+      "group": "test14",
+      "has_knife": true,
+      "total_frames": 1421,
+      "duration_s": 47.37,
+      "s1_scans": 143,
+      "s1_dets_total": 72,
+      "s1_accepted": 70,
+      "s1_discarded_total": 2,
+      "s1_disc_verdict": {
+        "static": 0,
+        "first_idle": 1,
+        "still_idle": 0,
+        "unconfirmed_idle": 1
+      },
+      "s1_fp_discarded_before_2a": 0,
+      "s1_onhand_discarded_before_2a": 2,
+      "s1_unk_discarded_before_2a": 0,
+      "s1_episodes_armed": 1,
+      "s1_episodes_blocked_by_static_gate": 2,
+      "clips_reached_2a": 100,
+      "clips_passed_to_2b": 100,
+      "clips_discarded_before_2b": 0,
+      "hand_gate_discard_far": 0,
+      "hand_gate_discard_no_person": 0,
+      "hand_gate_fp_clips_discarded": 0,
+      "hand_gate_violent_clips_discarded": 0,
+      "hand_gate_alarms_prevented": 0,
+      "final_violent_clips": 25,
+      "events_total": 13,
+      "events_caught_in_series": 9,
+      "events_caught_near_series": 2,
+      "events_missed": 2,
+      "miss_causes": {
+        "missed_at_stage1": 0,
+        "missed_at_static_gate": 0,
+        "missed_at_hand_gate": 0,
+        "missed_at_stage2b": 2
+      },
+      "by_intent": {
+        "knife_attack": {
+          "total": 13,
+          "caught": 11
+        }
+      },
+      "delay_counts": {
+        "already_armed_at_onset": 13,
+        "recovered_1_to_3_scans": 0,
+        "recovered_4plus_scans": 0,
+        "covered_by_lookback_or_near": 0,
+        "s1_or_gate_missed": 0
+      },
+      "false_detect_clips": 0,
+      "false_detect_episodes": 0,
+      "normal_min": 0.3388888888888889,
+      "missed_events": [
+        {
+          "event_idx": 11,
+          "clear_start": 1003,
+          "violent_end": 1023,
+          "source_intent": "knife_attack",
+          "action_class": "thrust",
+          "status": "missed",
+          "miss_cause": "missed_at_stage2b",
+          "delay_cat": "already_armed_at_onset"
+        },
+        {
+          "event_idx": 12,
+          "clear_start": 1127,
+          "violent_end": 1145,
+          "source_intent": "knife_attack",
+          "action_class": "thrust",
+          "status": "missed",
+          "miss_cause": "missed_at_stage2b",
+          "delay_cat": "already_armed_at_onset"
+        }
+      ]
+    },
+    {
+      "clip_id": "2026-11-14__031_test_thrust_low_125824",
+      "group": "test14",
+      "has_knife": true,
+      "total_frames": 1135,
+      "duration_s": 37.83,
+      "s1_scans": 114,
+      "s1_dets_total": 54,
+      "s1_accepted": 52,
+      "s1_discarded_total": 2,
+      "s1_disc_verdict": {
+        "static": 0,
+        "first_idle": 1,
+        "still_idle": 0,
+        "unconfirmed_idle": 1
+      },
+      "s1_fp_discarded_before_2a": 0,
+      "s1_onhand_discarded_before_2a": 2,
+      "s1_unk_discarded_before_2a": 0,
+      "s1_episodes_armed": 1,
+      "s1_episodes_blocked_by_static_gate": 2,
+      "clips_reached_2a": 74,
+      "clips_passed_to_2b": 74,
+      "clips_discarded_before_2b": 0,
+      "hand_gate_discard_far": 0,
+      "hand_gate_discard_no_person": 0,
+      "hand_gate_fp_clips_discarded": 0,
+      "hand_gate_violent_clips_discarded": 0,
+      "hand_gate_alarms_prevented": 0,
+      "final_violent_clips": 20,
+      "events_total": 11,
+      "events_caught_in_series": 7,
+      "events_caught_near_series": 2,
+      "events_missed": 2,
+      "miss_causes": {
+        "missed_at_stage1": 0,
+        "missed_at_static_gate": 0,
+        "missed_at_hand_gate": 0,
+        "missed_at_stage2b": 2
+      },
+      "by_intent": {
+        "knife_attack": {
+          "total": 11,
+          "caught": 9
+        }
+      },
+      "delay_counts": {
+        "already_armed_at_onset": 11,
+        "recovered_1_to_3_scans": 0,
+        "recovered_4plus_scans": 0,
+        "covered_by_lookback_or_near": 0,
+        "s1_or_gate_missed": 0
+      },
+      "false_detect_clips": 0,
+      "false_detect_episodes": 0,
+      "normal_min": 0.2677777777777778,
+      "missed_events": [
+        {
+          "event_idx": 2,
+          "clear_start": 355,
+          "violent_end": 376,
+          "source_intent": "knife_attack",
+          "action_class": "thrust",
+          "status": "missed",
+          "miss_cause": "missed_at_stage2b",
+          "delay_cat": "already_armed_at_onset"
+        },
+        {
+          "event_idx": 3,
+          "clear_start": 407,
+          "violent_end": 420,
+          "source_intent": "knife_attack",
+          "action_class": "thrust",
+          "status": "missed",
+          "miss_cause": "missed_at_stage2b",
+          "delay_cat": "already_armed_at_onset"
+        }
+      ]
+    },
+    {
+      "clip_id": "2026-11-14__032_test_overhand_stab_125921",
+      "group": "test14",
+      "has_knife": true,
+      "total_frames": 1480,
+      "duration_s": 49.33,
+      "s1_scans": 148,
+      "s1_dets_total": 68,
+      "s1_accepted": 66,
+      "s1_discarded_total": 2,
+      "s1_disc_verdict": {
+        "static": 0,
+        "first_idle": 1,
+        "still_idle": 0,
+        "unconfirmed_idle": 1
+      },
+      "s1_fp_discarded_before_2a": 0,
+      "s1_onhand_discarded_before_2a": 2,
+      "s1_unk_discarded_before_2a": 0,
+      "s1_episodes_armed": 1,
+      "s1_episodes_blocked_by_static_gate": 2,
+      "clips_reached_2a": 116,
+      "clips_passed_to_2b": 115,
+      "clips_discarded_before_2b": 1,
+      "hand_gate_discard_far": 0,
+      "hand_gate_discard_no_person": 1,
+      "hand_gate_fp_clips_discarded": 1,
+      "hand_gate_violent_clips_discarded": 0,
+      "hand_gate_alarms_prevented": 0,
+      "final_violent_clips": 94,
+      "events_total": 22,
+      "events_caught_in_series": 22,
+      "events_caught_near_series": 0,
+      "events_missed": 0,
+      "miss_causes": {
+        "missed_at_stage1": 0,
+        "missed_at_static_gate": 0,
+        "missed_at_hand_gate": 0,
+        "missed_at_stage2b": 0
+      },
+      "by_intent": {
+        "knife_attack": {
+          "total": 22,
+          "caught": 22
+        }
+      },
+      "delay_counts": {
+        "already_armed_at_onset": 22,
+        "recovered_1_to_3_scans": 0,
+        "recovered_4plus_scans": 0,
+        "covered_by_lookback_or_near": 0,
+        "s1_or_gate_missed": 0
+      },
+      "false_detect_clips": 0,
+      "false_detect_episodes": 0,
+      "normal_min": 0.22055555555555556,
+      "missed_events": []
+    },
+    {
+      "clip_id": "2026-11-14__033_test_cut_down_130017",
+      "group": "test14",
+      "has_knife": true,
+      "total_frames": 1095,
+      "duration_s": 36.5,
+      "s1_scans": 110,
+      "s1_dets_total": 42,
+      "s1_accepted": 40,
+      "s1_discarded_total": 2,
+      "s1_disc_verdict": {
+        "static": 0,
+        "first_idle": 1,
+        "still_idle": 0,
+        "unconfirmed_idle": 1
+      },
+      "s1_fp_discarded_before_2a": 0,
+      "s1_onhand_discarded_before_2a": 2,
+      "s1_unk_discarded_before_2a": 0,
+      "s1_episodes_armed": 1,
+      "s1_episodes_blocked_by_static_gate": 2,
+      "clips_reached_2a": 66,
+      "clips_passed_to_2b": 66,
+      "clips_discarded_before_2b": 0,
+      "hand_gate_discard_far": 0,
+      "hand_gate_discard_no_person": 0,
+      "hand_gate_fp_clips_discarded": 0,
+      "hand_gate_violent_clips_discarded": 0,
+      "hand_gate_alarms_prevented": 0,
+      "final_violent_clips": 49,
+      "events_total": 12,
+      "events_caught_in_series": 11,
+      "events_caught_near_series": 1,
+      "events_missed": 0,
+      "miss_causes": {
+        "missed_at_stage1": 0,
+        "missed_at_static_gate": 0,
+        "missed_at_hand_gate": 0,
+        "missed_at_stage2b": 0
+      },
+      "by_intent": {
+        "knife_attack": {
+          "total": 12,
+          "caught": 12
+        }
+      },
+      "delay_counts": {
+        "already_armed_at_onset": 10,
+        "recovered_1_to_3_scans": 0,
+        "recovered_4plus_scans": 0,
+        "covered_by_lookback_or_near": 2,
+        "s1_or_gate_missed": 0
+      },
+      "false_detect_clips": 0,
+      "false_detect_episodes": 0,
+      "normal_min": 0.25666666666666665,
+      "missed_events": []
+    },
+    {
+      "clip_id": "2026-11-14__034_test_slash_135927",
+      "group": "test14",
+      "has_knife": true,
+      "total_frames": 2698,
+      "duration_s": 89.93,
+      "s1_scans": 270,
+      "s1_dets_total": 114,
+      "s1_accepted": 109,
+      "s1_discarded_total": 5,
+      "s1_disc_verdict": {
+        "static": 0,
+        "first_idle": 3,
+        "still_idle": 0,
+        "unconfirmed_idle": 2
+      },
+      "s1_fp_discarded_before_2a": 0,
+      "s1_onhand_discarded_before_2a": 5,
+      "s1_unk_discarded_before_2a": 0,
+      "s1_episodes_armed": 2,
+      "s1_episodes_blocked_by_static_gate": 5,
+      "clips_reached_2a": 196,
+      "clips_passed_to_2b": 194,
+      "clips_discarded_before_2b": 2,
+      "hand_gate_discard_far": 2,
+      "hand_gate_discard_no_person": 0,
+      "hand_gate_fp_clips_discarded": 0,
+      "hand_gate_violent_clips_discarded": 2,
+      "hand_gate_alarms_prevented": 0,
+      "final_violent_clips": 63,
+      "events_total": 29,
+      "events_caught_in_series": 23,
+      "events_caught_near_series": 6,
+      "events_missed": 0,
+      "miss_causes": {
+        "missed_at_stage1": 0,
+        "missed_at_static_gate": 0,
+        "missed_at_hand_gate": 0,
+        "missed_at_stage2b": 0
+      },
+      "by_intent": {
+        "knife_attack": {
+          "total": 29,
+          "caught": 29
+        }
+      },
+      "delay_counts": {
+        "already_armed_at_onset": 27,
+        "recovered_1_to_3_scans": 0,
+        "recovered_4plus_scans": 0,
+        "covered_by_lookback_or_near": 2,
+        "s1_or_gate_missed": 0
+      },
+      "false_detect_clips": 0,
+      "false_detect_episodes": 0,
+      "normal_min": 0.6722222222222223,
+      "missed_events": []
+    },
+    {
+      "clip_id": "2026-11-14__035_test_walking_thrust_140104",
+      "group": "test14",
+      "has_knife": true,
+      "total_frames": 2070,
+      "duration_s": 69.0,
+      "s1_scans": 207,
+      "s1_dets_total": 113,
+      "s1_accepted": 111,
+      "s1_discarded_total": 2,
+      "s1_disc_verdict": {
+        "static": 0,
+        "first_idle": 1,
+        "still_idle": 0,
+        "unconfirmed_idle": 1
+      },
+      "s1_fp_discarded_before_2a": 0,
+      "s1_onhand_discarded_before_2a": 2,
+      "s1_unk_discarded_before_2a": 0,
+      "s1_episodes_armed": 1,
+      "s1_episodes_blocked_by_static_gate": 2,
+      "clips_reached_2a": 161,
+      "clips_passed_to_2b": 161,
+      "clips_discarded_before_2b": 0,
+      "hand_gate_discard_far": 0,
+      "hand_gate_discard_no_person": 0,
+      "hand_gate_fp_clips_discarded": 0,
+      "hand_gate_violent_clips_discarded": 0,
+      "hand_gate_alarms_prevented": 0,
+      "final_violent_clips": 25,
+      "events_total": 9,
+      "events_caught_in_series": 6,
+      "events_caught_near_series": 0,
+      "events_missed": 3,
+      "miss_causes": {
+        "missed_at_stage1": 0,
+        "missed_at_static_gate": 0,
+        "missed_at_hand_gate": 0,
+        "missed_at_stage2b": 3
+      },
+      "by_intent": {
+        "knife_attack": {
+          "total": 9,
+          "caught": 6
+        }
+      },
+      "delay_counts": {
+        "already_armed_at_onset": 9,
+        "recovered_1_to_3_scans": 0,
+        "recovered_4plus_scans": 0,
+        "covered_by_lookback_or_near": 0,
+        "s1_or_gate_missed": 0
+      },
+      "false_detect_clips": 0,
+      "false_detect_episodes": 0,
+      "normal_min": 0.7372222222222222,
+      "missed_events": [
+        {
+          "event_idx": 2,
+          "clear_start": 731,
+          "violent_end": 756,
+          "source_intent": "knife_attack",
+          "action_class": "thrust",
+          "status": "missed",
+          "miss_cause": "missed_at_stage2b",
+          "delay_cat": "already_armed_at_onset"
+        },
+        {
+          "event_idx": 3,
+          "clear_start": 870,
+          "violent_end": 890,
+          "source_intent": "knife_attack",
+          "action_class": "thrust",
+          "status": "missed",
+          "miss_cause": "missed_at_stage2b",
+          "delay_cat": "already_armed_at_onset"
+        },
+        {
+          "event_idx": 5,
+          "clear_start": 1130,
+          "violent_end": 1147,
+          "source_intent": "knife_attack",
+          "action_class": "thrust",
+          "status": "missed",
+          "miss_cause": "missed_at_stage2b",
+          "delay_cat": "already_armed_at_onset"
+        }
+      ]
+    },
+    {
+      "clip_id": "2026-11-14__036_test_normal_mixed_140220",
+      "group": "test14",
+      "has_knife": true,
+      "total_frames": 8704,
+      "duration_s": 290.13,
+      "s1_scans": 871,
+      "s1_dets_total": 276,
+      "s1_accepted": 248,
+      "s1_discarded_total": 28,
+      "s1_disc_verdict": {
+        "static": 4,
+        "first_idle": 17,
+        "still_idle": 3,
+        "unconfirmed_idle": 4
+      },
+      "s1_fp_discarded_before_2a": 2,
+      "s1_onhand_discarded_before_2a": 26,
+      "s1_unk_discarded_before_2a": 0,
+      "s1_episodes_armed": 7,
+      "s1_episodes_blocked_by_static_gate": 24,
+      "clips_reached_2a": 450,
+      "clips_passed_to_2b": 443,
+      "clips_discarded_before_2b": 7,
+      "hand_gate_discard_far": 1,
+      "hand_gate_discard_no_person": 6,
+      "hand_gate_fp_clips_discarded": 6,
+      "hand_gate_violent_clips_discarded": 1,
+      "hand_gate_alarms_prevented": 0,
+      "final_violent_clips": 110,
+      "events_total": 10,
+      "events_caught_in_series": 10,
+      "events_caught_near_series": 0,
+      "events_missed": 0,
+      "miss_causes": {
+        "missed_at_stage1": 0,
+        "missed_at_static_gate": 0,
+        "missed_at_hand_gate": 0,
+        "missed_at_stage2b": 0
+      },
+      "by_intent": {
+        "violent_lookalike": {
+          "total": 10,
+          "caught": 10
+        }
+      },
+      "delay_counts": {
+        "already_armed_at_onset": 10,
+        "recovered_1_to_3_scans": 0,
+        "recovered_4plus_scans": 0,
+        "covered_by_lookback_or_near": 0,
+        "s1_or_gate_missed": 0
+      },
+      "false_detect_clips": 18,
+      "false_detect_episodes": 4,
+      "normal_min": 4.112777777777778,
+      "missed_events": []
+    },
+    {
+      "clip_id": "2026-11-14__042_put_down_table_141355",
+      "group": "stress_put_down_table",
+      "has_knife": true,
+      "total_frames": 3402,
+      "duration_s": 113.4,
+      "s1_scans": 341,
+      "s1_dets_total": 114,
+      "s1_accepted": 80,
+      "s1_discarded_total": 34,
+      "s1_disc_verdict": {
+        "static": 6,
+        "first_idle": 15,
+        "still_idle": 0,
+        "unconfirmed_idle": 13
+      },
+      "s1_fp_discarded_before_2a": 4,
+      "s1_onhand_discarded_before_2a": 30,
+      "s1_unk_discarded_before_2a": 0,
+      "s1_episodes_armed": 9,
+      "s1_episodes_blocked_by_static_gate": 28,
+      "clips_reached_2a": 197,
+      "clips_passed_to_2b": 183,
+      "clips_discarded_before_2b": 14,
+      "hand_gate_discard_far": 5,
+      "hand_gate_discard_no_person": 9,
+      "hand_gate_fp_clips_discarded": 14,
+      "hand_gate_violent_clips_discarded": 0,
+      "hand_gate_alarms_prevented": 0,
+      "final_violent_clips": 0,
+      "events_total": 0,
+      "events_caught_in_series": 0,
+      "events_caught_near_series": 0,
+      "events_missed": 0,
+      "miss_causes": {
+        "missed_at_stage1": 0,
+        "missed_at_static_gate": 0,
+        "missed_at_hand_gate": 0,
+        "missed_at_stage2b": 0
+      },
+      "by_intent": {},
+      "delay_counts": {
+        "already_armed_at_onset": 0,
+        "recovered_1_to_3_scans": 0,
+        "recovered_4plus_scans": 0,
+        "covered_by_lookback_or_near": 0,
+        "s1_or_gate_missed": 0
+      },
+      "false_detect_clips": 0,
+      "false_detect_episodes": 0,
+      "normal_min": 1.89,
+      "missed_events": []
+    },
+    {
+      "clip_id": "2026-11-14__048_phone_strike_144106",
+      "group": "test_confuser",
+      "has_knife": false,
+      "total_frames": 1820,
+      "duration_s": 60.67,
+      "s1_scans": 182,
+      "s1_dets_total": 3,
+      "s1_accepted": 0,
+      "s1_discarded_total": 3,
+      "s1_disc_verdict": {
+        "static": 0,
+        "first_idle": 3,
+        "still_idle": 0,
+        "unconfirmed_idle": 0
+      },
+      "s1_fp_discarded_before_2a": 3,
+      "s1_onhand_discarded_before_2a": 0,
+      "s1_unk_discarded_before_2a": 0,
+      "s1_episodes_armed": 0,
+      "s1_episodes_blocked_by_static_gate": 3,
+      "clips_reached_2a": 0,
+      "clips_passed_to_2b": 0,
+      "clips_discarded_before_2b": 0,
+      "hand_gate_discard_far": 0,
+      "hand_gate_discard_no_person": 0,
+      "hand_gate_fp_clips_discarded": 0,
+      "hand_gate_violent_clips_discarded": 0,
+      "hand_gate_alarms_prevented": 0,
+      "final_violent_clips": 0,
+      "events_total": 0,
+      "events_caught_in_series": 0,
+      "events_caught_near_series": 0,
+      "events_missed": 0,
+      "miss_causes": {
+        "missed_at_stage1": 0,
+        "missed_at_static_gate": 0,
+        "missed_at_hand_gate": 0,
+        "missed_at_stage2b": 0
+      },
+      "by_intent": {},
+      "delay_counts": {
+        "already_armed_at_onset": 0,
+        "recovered_1_to_3_scans": 0,
+        "recovered_4plus_scans": 0,
+        "covered_by_lookback_or_near": 0,
+        "s1_or_gate_missed": 0
+      },
+      "false_detect_clips": 0,
+      "false_detect_episodes": 0,
+      "normal_min": 1.011111111111111,
+      "missed_events": []
+    },
+    {
+      "clip_id": "2026-11-14__049_phone_use_144212",
+      "group": "test_confuser",
+      "has_knife": false,
+      "total_frames": 1504,
+      "duration_s": 50.13,
+      "s1_scans": 151,
+      "s1_dets_total": 2,
+      "s1_accepted": 0,
+      "s1_discarded_total": 2,
+      "s1_disc_verdict": {
+        "static": 0,
+        "first_idle": 2,
+        "still_idle": 0,
+        "unconfirmed_idle": 0
+      },
+      "s1_fp_discarded_before_2a": 2,
+      "s1_onhand_discarded_before_2a": 0,
+      "s1_unk_discarded_before_2a": 0,
+      "s1_episodes_armed": 0,
+      "s1_episodes_blocked_by_static_gate": 2,
+      "clips_reached_2a": 0,
+      "clips_passed_to_2b": 0,
+      "clips_discarded_before_2b": 0,
+      "hand_gate_discard_far": 0,
+      "hand_gate_discard_no_person": 0,
+      "hand_gate_fp_clips_discarded": 0,
+      "hand_gate_violent_clips_discarded": 0,
+      "hand_gate_alarms_prevented": 0,
+      "final_violent_clips": 0,
+      "events_total": 0,
+      "events_caught_in_series": 0,
+      "events_caught_near_series": 0,
+      "events_missed": 0,
+      "miss_causes": {
+        "missed_at_stage1": 0,
+        "missed_at_static_gate": 0,
+        "missed_at_hand_gate": 0,
+        "missed_at_stage2b": 0
+      },
+      "by_intent": {},
+      "delay_counts": {
+        "already_armed_at_onset": 0,
+        "recovered_1_to_3_scans": 0,
+        "recovered_4plus_scans": 0,
+        "covered_by_lookback_or_near": 0,
+        "s1_or_gate_missed": 0
+      },
+      "false_detect_clips": 0,
+      "false_detect_episodes": 0,
+      "normal_min": 0.8355555555555556,
+      "missed_events": []
+    },
+    {
+      "clip_id": "2026-11-14__050_phone2_strike_144316",
+      "group": "test_confuser",
+      "has_knife": false,
+      "total_frames": 1163,
+      "duration_s": 38.77,
+      "s1_scans": 117,
+      "s1_dets_total": 2,
+      "s1_accepted": 0,
+      "s1_discarded_total": 2,
+      "s1_disc_verdict": {
+        "static": 0,
+        "first_idle": 2,
+        "still_idle": 0,
+        "unconfirmed_idle": 0
+      },
+      "s1_fp_discarded_before_2a": 2,
+      "s1_onhand_discarded_before_2a": 0,
+      "s1_unk_discarded_before_2a": 0,
+      "s1_episodes_armed": 0,
+      "s1_episodes_blocked_by_static_gate": 2,
+      "clips_reached_2a": 0,
+      "clips_passed_to_2b": 0,
+      "clips_discarded_before_2b": 0,
+      "hand_gate_discard_far": 0,
+      "hand_gate_discard_no_person": 0,
+      "hand_gate_fp_clips_discarded": 0,
+      "hand_gate_violent_clips_discarded": 0,
+      "hand_gate_alarms_prevented": 0,
+      "final_violent_clips": 0,
+      "events_total": 0,
+      "events_caught_in_series": 0,
+      "events_caught_near_series": 0,
+      "events_missed": 0,
+      "miss_causes": {
+        "missed_at_stage1": 0,
+        "missed_at_static_gate": 0,
+        "missed_at_hand_gate": 0,
+        "missed_at_stage2b": 0
+      },
+      "by_intent": {},
+      "delay_counts": {
+        "already_armed_at_onset": 0,
+        "recovered_1_to_3_scans": 0,
+        "recovered_4plus_scans": 0,
+        "covered_by_lookback_or_near": 0,
+        "s1_or_gate_missed": 0
+      },
+      "false_detect_clips": 0,
+      "false_detect_episodes": 0,
+      "normal_min": 0.6461111111111111,
+      "missed_events": []
+    },
+    {
+      "clip_id": "2026-11-14__051_phone2_use_144411",
+      "group": "test_confuser",
+      "has_knife": false,
+      "total_frames": 1241,
+      "duration_s": 41.37,
+      "s1_scans": 125,
+      "s1_dets_total": 0,
+      "s1_accepted": 0,
+      "s1_discarded_total": 0,
+      "s1_disc_verdict": {
+        "static": 0,
+        "first_idle": 0,
+        "still_idle": 0,
+        "unconfirmed_idle": 0
+      },
+      "s1_fp_discarded_before_2a": 0,
+      "s1_onhand_discarded_before_2a": 0,
+      "s1_unk_discarded_before_2a": 0,
+      "s1_episodes_armed": 0,
+      "s1_episodes_blocked_by_static_gate": 0,
+      "clips_reached_2a": 0,
+      "clips_passed_to_2b": 0,
+      "clips_discarded_before_2b": 0,
+      "hand_gate_discard_far": 0,
+      "hand_gate_discard_no_person": 0,
+      "hand_gate_fp_clips_discarded": 0,
+      "hand_gate_violent_clips_discarded": 0,
+      "hand_gate_alarms_prevented": 0,
+      "final_violent_clips": 0,
+      "events_total": 0,
+      "events_caught_in_series": 0,
+      "events_caught_near_series": 0,
+      "events_missed": 0,
+      "miss_causes": {
+        "missed_at_stage1": 0,
+        "missed_at_static_gate": 0,
+        "missed_at_hand_gate": 0,
+        "missed_at_stage2b": 0
+      },
+      "by_intent": {},
+      "delay_counts": {
+        "already_armed_at_onset": 0,
+        "recovered_1_to_3_scans": 0,
+        "recovered_4plus_scans": 0,
+        "covered_by_lookback_or_near": 0,
+        "s1_or_gate_missed": 0
+      },
+      "false_detect_clips": 0,
+      "false_detect_episodes": 0,
+      "normal_min": 0.6894444444444444,
+      "missed_events": []
+    },
+    {
+      "clip_id": "2026-11-14__052_wallet_strike_144502",
+      "group": "test_confuser",
+      "has_knife": false,
+      "total_frames": 1147,
+      "duration_s": 38.23,
+      "s1_scans": 115,
+      "s1_dets_total": 4,
+      "s1_accepted": 0,
+      "s1_discarded_total": 4,
+      "s1_disc_verdict": {
+        "static": 0,
+        "first_idle": 3,
+        "still_idle": 0,
+        "unconfirmed_idle": 1
+      },
+      "s1_fp_discarded_before_2a": 4,
+      "s1_onhand_discarded_before_2a": 0,
+      "s1_unk_discarded_before_2a": 0,
+      "s1_episodes_armed": 0,
+      "s1_episodes_blocked_by_static_gate": 4,
+      "clips_reached_2a": 0,
+      "clips_passed_to_2b": 0,
+      "clips_discarded_before_2b": 0,
+      "hand_gate_discard_far": 0,
+      "hand_gate_discard_no_person": 0,
+      "hand_gate_fp_clips_discarded": 0,
+      "hand_gate_violent_clips_discarded": 0,
+      "hand_gate_alarms_prevented": 0,
+      "final_violent_clips": 0,
+      "events_total": 0,
+      "events_caught_in_series": 0,
+      "events_caught_near_series": 0,
+      "events_missed": 0,
+      "miss_causes": {
+        "missed_at_stage1": 0,
+        "missed_at_static_gate": 0,
+        "missed_at_hand_gate": 0,
+        "missed_at_stage2b": 0
+      },
+      "by_intent": {},
+      "delay_counts": {
+        "already_armed_at_onset": 0,
+        "recovered_1_to_3_scans": 0,
+        "recovered_4plus_scans": 0,
+        "covered_by_lookback_or_near": 0,
+        "s1_or_gate_missed": 0
+      },
+      "false_detect_clips": 0,
+      "false_detect_episodes": 0,
+      "normal_min": 0.6372222222222222,
+      "missed_events": []
+    },
+    {
+      "clip_id": "2026-11-14__053_wallet_use_144542",
+      "group": "test_confuser",
+      "has_knife": false,
+      "total_frames": 911,
+      "duration_s": 30.37,
+      "s1_scans": 92,
+      "s1_dets_total": 1,
+      "s1_accepted": 0,
+      "s1_discarded_total": 1,
+      "s1_disc_verdict": {
+        "static": 0,
+        "first_idle": 1,
+        "still_idle": 0,
+        "unconfirmed_idle": 0
+      },
+      "s1_fp_discarded_before_2a": 1,
+      "s1_onhand_discarded_before_2a": 0,
+      "s1_unk_discarded_before_2a": 0,
+      "s1_episodes_armed": 0,
+      "s1_episodes_blocked_by_static_gate": 1,
+      "clips_reached_2a": 0,
+      "clips_passed_to_2b": 0,
+      "clips_discarded_before_2b": 0,
+      "hand_gate_discard_far": 0,
+      "hand_gate_discard_no_person": 0,
+      "hand_gate_fp_clips_discarded": 0,
+      "hand_gate_violent_clips_discarded": 0,
+      "hand_gate_alarms_prevented": 0,
+      "final_violent_clips": 0,
+      "events_total": 0,
+      "events_caught_in_series": 0,
+      "events_caught_near_series": 0,
+      "events_missed": 0,
+      "miss_causes": {
+        "missed_at_stage1": 0,
+        "missed_at_static_gate": 0,
+        "missed_at_hand_gate": 0,
+        "missed_at_stage2b": 0
+      },
+      "by_intent": {},
+      "delay_counts": {
+        "already_armed_at_onset": 0,
+        "recovered_1_to_3_scans": 0,
+        "recovered_4plus_scans": 0,
+        "covered_by_lookback_or_near": 0,
+        "s1_or_gate_missed": 0
+      },
+      "false_detect_clips": 0,
+      "false_detect_episodes": 0,
+      "normal_min": 0.5061111111111111,
+      "missed_events": []
+    },
+    {
+      "clip_id": "2026-11-14__054_pen_strike_144622",
+      "group": "test_confuser",
+      "has_knife": false,
+      "total_frames": 1811,
+      "duration_s": 60.37,
+      "s1_scans": 182,
+      "s1_dets_total": 4,
+      "s1_accepted": 0,
+      "s1_discarded_total": 4,
+      "s1_disc_verdict": {
+        "static": 0,
+        "first_idle": 2,
+        "still_idle": 0,
+        "unconfirmed_idle": 2
+      },
+      "s1_fp_discarded_before_2a": 4,
+      "s1_onhand_discarded_before_2a": 0,
+      "s1_unk_discarded_before_2a": 0,
+      "s1_episodes_armed": 0,
+      "s1_episodes_blocked_by_static_gate": 4,
+      "clips_reached_2a": 0,
+      "clips_passed_to_2b": 0,
+      "clips_discarded_before_2b": 0,
+      "hand_gate_discard_far": 0,
+      "hand_gate_discard_no_person": 0,
+      "hand_gate_fp_clips_discarded": 0,
+      "hand_gate_violent_clips_discarded": 0,
+      "hand_gate_alarms_prevented": 0,
+      "final_violent_clips": 0,
+      "events_total": 0,
+      "events_caught_in_series": 0,
+      "events_caught_near_series": 0,
+      "events_missed": 0,
+      "miss_causes": {
+        "missed_at_stage1": 0,
+        "missed_at_static_gate": 0,
+        "missed_at_hand_gate": 0,
+        "missed_at_stage2b": 0
+      },
+      "by_intent": {},
+      "delay_counts": {
+        "already_armed_at_onset": 0,
+        "recovered_1_to_3_scans": 0,
+        "recovered_4plus_scans": 0,
+        "covered_by_lookback_or_near": 0,
+        "s1_or_gate_missed": 0
+      },
+      "false_detect_clips": 0,
+      "false_detect_episodes": 0,
+      "normal_min": 1.0061111111111112,
+      "missed_events": []
+    },
+    {
+      "clip_id": "2026-11-14__055_pen_use_144725",
+      "group": "test_confuser",
+      "has_knife": false,
+      "total_frames": 1073,
+      "duration_s": 35.77,
+      "s1_scans": 108,
+      "s1_dets_total": 1,
+      "s1_accepted": 0,
+      "s1_discarded_total": 1,
+      "s1_disc_verdict": {
+        "static": 0,
+        "first_idle": 1,
+        "still_idle": 0,
+        "unconfirmed_idle": 0
+      },
+      "s1_fp_discarded_before_2a": 1,
+      "s1_onhand_discarded_before_2a": 0,
+      "s1_unk_discarded_before_2a": 0,
+      "s1_episodes_armed": 0,
+      "s1_episodes_blocked_by_static_gate": 1,
+      "clips_reached_2a": 0,
+      "clips_passed_to_2b": 0,
+      "clips_discarded_before_2b": 0,
+      "hand_gate_discard_far": 0,
+      "hand_gate_discard_no_person": 0,
+      "hand_gate_fp_clips_discarded": 0,
+      "hand_gate_violent_clips_discarded": 0,
+      "hand_gate_alarms_prevented": 0,
+      "final_violent_clips": 0,
+      "events_total": 0,
+      "events_caught_in_series": 0,
+      "events_caught_near_series": 0,
+      "events_missed": 0,
+      "miss_causes": {
+        "missed_at_stage1": 0,
+        "missed_at_static_gate": 0,
+        "missed_at_hand_gate": 0,
+        "missed_at_stage2b": 0
+      },
+      "by_intent": {},
+      "delay_counts": {
+        "already_armed_at_onset": 0,
+        "recovered_1_to_3_scans": 0,
+        "recovered_4plus_scans": 0,
+        "covered_by_lookback_or_near": 0,
+        "s1_or_gate_missed": 0
+      },
+      "false_detect_clips": 0,
+      "false_detect_episodes": 0,
+      "normal_min": 0.5961111111111111,
+      "missed_events": []
+    },
+    {
+      "clip_id": "2026-11-14__056_remote_strike_144804",
+      "group": "test_confuser",
+      "has_knife": false,
+      "total_frames": 907,
+      "duration_s": 30.23,
+      "s1_scans": 91,
+      "s1_dets_total": 0,
+      "s1_accepted": 0,
+      "s1_discarded_total": 0,
+      "s1_disc_verdict": {
+        "static": 0,
+        "first_idle": 0,
+        "still_idle": 0,
+        "unconfirmed_idle": 0
+      },
+      "s1_fp_discarded_before_2a": 0,
+      "s1_onhand_discarded_before_2a": 0,
+      "s1_unk_discarded_before_2a": 0,
+      "s1_episodes_armed": 0,
+      "s1_episodes_blocked_by_static_gate": 0,
+      "clips_reached_2a": 0,
+      "clips_passed_to_2b": 0,
+      "clips_discarded_before_2b": 0,
+      "hand_gate_discard_far": 0,
+      "hand_gate_discard_no_person": 0,
+      "hand_gate_fp_clips_discarded": 0,
+      "hand_gate_violent_clips_discarded": 0,
+      "hand_gate_alarms_prevented": 0,
+      "final_violent_clips": 0,
+      "events_total": 0,
+      "events_caught_in_series": 0,
+      "events_caught_near_series": 0,
+      "events_missed": 0,
+      "miss_causes": {
+        "missed_at_stage1": 0,
+        "missed_at_static_gate": 0,
+        "missed_at_hand_gate": 0,
+        "missed_at_stage2b": 0
+      },
+      "by_intent": {},
+      "delay_counts": {
+        "already_armed_at_onset": 0,
+        "recovered_1_to_3_scans": 0,
+        "recovered_4plus_scans": 0,
+        "covered_by_lookback_or_near": 0,
+        "s1_or_gate_missed": 0
+      },
+      "false_detect_clips": 0,
+      "false_detect_episodes": 0,
+      "normal_min": 0.5038888888888889,
+      "missed_events": []
+    },
+    {
+      "clip_id": "2026-11-14__057_remote_use_144835",
+      "group": "test_confuser",
+      "has_knife": false,
+      "total_frames": 1006,
+      "duration_s": 33.53,
+      "s1_scans": 101,
+      "s1_dets_total": 5,
+      "s1_accepted": 0,
+      "s1_discarded_total": 5,
+      "s1_disc_verdict": {
+        "static": 0,
+        "first_idle": 3,
+        "still_idle": 0,
+        "unconfirmed_idle": 2
+      },
+      "s1_fp_discarded_before_2a": 5,
+      "s1_onhand_discarded_before_2a": 0,
+      "s1_unk_discarded_before_2a": 0,
+      "s1_episodes_armed": 0,
+      "s1_episodes_blocked_by_static_gate": 5,
+      "clips_reached_2a": 0,
+      "clips_passed_to_2b": 0,
+      "clips_discarded_before_2b": 0,
+      "hand_gate_discard_far": 0,
+      "hand_gate_discard_no_person": 0,
+      "hand_gate_fp_clips_discarded": 0,
+      "hand_gate_violent_clips_discarded": 0,
+      "hand_gate_alarms_prevented": 0,
+      "final_violent_clips": 0,
+      "events_total": 0,
+      "events_caught_in_series": 0,
+      "events_caught_near_series": 0,
+      "events_missed": 0,
+      "miss_causes": {
+        "missed_at_stage1": 0,
+        "missed_at_static_gate": 0,
+        "missed_at_hand_gate": 0,
+        "missed_at_stage2b": 0
+      },
+      "by_intent": {},
+      "delay_counts": {
+        "already_armed_at_onset": 0,
+        "recovered_1_to_3_scans": 0,
+        "recovered_4plus_scans": 0,
+        "covered_by_lookback_or_near": 0,
+        "s1_or_gate_missed": 0
+      },
+      "false_detect_clips": 0,
+      "false_detect_episodes": 0,
+      "normal_min": 0.5588888888888889,
+      "missed_events": []
+    }
+  ]
+}

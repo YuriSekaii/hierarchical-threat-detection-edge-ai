@@ -11,10 +11,13 @@ Strict GPU enforcement (No CPU fallback).
 import os
 import sys
 import time
+from types import SimpleNamespace
 from typing import Dict, List, Optional, Tuple, Union
 import numpy as np
 import torch
 from ultralytics import YOLO
+from ultralytics.engine.results import Boxes
+from ultralytics.trackers.byte_tracker import BYTETracker
 
 REPO_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if REPO_DIR not in sys.path:
@@ -27,6 +30,17 @@ from src.skeleton_utils import (
 )
 from src.engine_builder import ensure_engine, get_hardware_precision
 from src.gpu_preprocess import default_gpu_preprocess, letterbox_bgr_to_tensor, unletterbox_boxes, unletterbox_keypoints
+from src.trt_runner import TRTCudaGraphRunner
+
+_BYTETRACK_DEFAULTS = SimpleNamespace(
+    tracker_type="bytetrack",
+    track_high_thresh=0.25,
+    track_low_thresh=0.1,
+    new_track_thresh=0.25,
+    track_buffer=30,
+    match_thresh=0.8,
+    fuse_score=True,
+)
 
 STAGE2A_DEFAULT_STEM = "yolo26n-pose_kd26x_fp16_best"
 STAGE2A_DEFAULT_TRT_STEM = "yolo26n-pose_kd26x_fp16"
@@ -67,6 +81,7 @@ class Stage2aPoseTracker:
         imgsz: Optional[Union[int, Tuple[int, int]]] = (384, 640),
         backend: str = "tensorrt",
         gpu_preprocess: Optional[bool] = None,
+        use_cuda_graph: bool = True,
     ):
         self.backend = backend.lower()
         if self.backend == "tensorrt":
@@ -85,6 +100,10 @@ class Stage2aPoseTracker:
                 self.device = device or "cpu"
 
         self.imgsz = imgsz
+        self.use_cuda_graph = bool(use_cuda_graph)
+        self.trt_runner: Optional[TRTCudaGraphRunner] = None
+        self._byte_tracker: Optional[BYTETracker] = None
+        self._pose_model = None
         if gpu_preprocess is None:
             self.gpu_preprocess = default_gpu_preprocess(self.device)
         else:
@@ -98,8 +117,8 @@ class Stage2aPoseTracker:
             if not os.path.exists(self.weights_path):
                 raise FileNotFoundError(f"[STAGE 2a] PyTorch pose weights not found at: {self.weights_path}")
             print(f"[STAGE 2a] Loading YOLO26n-Pose KD26x (PyTorch Eager) from {os.path.basename(self.weights_path)} on {self.device}...")
-            self.pose_model = YOLO(self.weights_path, task="pose")
-            self.pose_model.to(self.device)
+            self._pose_model = YOLO(self.weights_path, task="pose")
+            self._pose_model.to(self.device)
             print("          -> Stage 2a Initialized (Tracker=ByteTrack, PyTorch Eager)")
         else:
             onnx_path = os.path.join(weights_dir, STAGE2A_DEFAULT_TRT_ONNX)
@@ -131,30 +150,70 @@ class Stage2aPoseTracker:
 
             prec, _ = get_hardware_precision()
             print(f"[STAGE 2a] Loading YOLO26n-Pose KD26x TensorRT Engine ({prec}) on {self.device}...")
-            try:
-                self.pose_model = YOLO(self.engine_path, task="pose")
-            except Exception as e:
-                print(f"[STAGE 2a WARNING] Failed to load engine ({e}). Re-compiling from ONNX blueprint...")
-                if os.path.exists(self.engine_path):
-                    os.remove(self.engine_path)
-                self.engine_path = ensure_engine(
-                    onnx_path=onnx_path,
-                    engine_path=engine_path,
-                    metadata=metadata,
-                    workspace_gb=1.0,
-                )
-                self.pose_model = YOLO(self.engine_path, task="pose")
+            if self.use_cuda_graph:
+                try:
+                    self.trt_runner = TRTCudaGraphRunner(self.engine_path, device=self.device, use_cuda_graph=True)
+                except Exception as e:
+                    print(f"[STAGE 2a WARNING] Failed to load engine ({e}). Re-compiling from ONNX blueprint...")
+                    if os.path.exists(self.engine_path):
+                        os.remove(self.engine_path)
+                    self.engine_path = ensure_engine(
+                        onnx_path=onnx_path,
+                        engine_path=engine_path,
+                        metadata=metadata,
+                        workspace_gb=1.0,
+                    )
+                    self.trt_runner = TRTCudaGraphRunner(self.engine_path, device=self.device, use_cuda_graph=True)
+                self._byte_tracker = BYTETracker(_BYTETRACK_DEFAULTS, frame_rate=30)
+                mode_tag = "Direct TRT + CUDA Graph" if self.trt_runner.cuda_graph_active else "Direct TRT"
+                print(f"          -> Stage 2a Initialized (Tracker=ByteTrack, {mode_tag}, Engine={os.path.basename(self.engine_path)})")
+            else:
+                try:
+                    self._pose_model = YOLO(self.engine_path, task="pose")
+                except Exception as e:
+                    print(f"[STAGE 2a WARNING] Failed to load engine ({e}). Re-compiling from ONNX blueprint...")
+                    if os.path.exists(self.engine_path):
+                        os.remove(self.engine_path)
+                    self.engine_path = ensure_engine(
+                        onnx_path=onnx_path,
+                        engine_path=engine_path,
+                        metadata=metadata,
+                        workspace_gb=1.0,
+                    )
+                    self._pose_model = YOLO(self.engine_path, task="pose")
 
         # Tracking state
         self.active_threat_actor_id: Optional[int] = None
         self.last_actor_bbox: Optional[List[float]] = None
         self.last_weapon_bbox: Optional[List[float]] = None
 
+    @property
+    def pose_model(self):
+        # Lazy fallback so legacy debug/bench callers touching .pose_model still work without double VRAM.
+        if self._pose_model is None and self.backend == "tensorrt":
+            self._pose_model = YOLO(self.engine_path, task="pose")
+        return self._pose_model
+
+    @pose_model.setter
+    def pose_model(self, value):
+        self._pose_model = value
+
+    def warmup(self, frame: np.ndarray, runs: int = 3) -> None:
+        """Warms up the pose engine without mutating ByteTrack state."""
+        if self.trt_runner is not None:
+            for _ in range(runs):
+                self.trt_runner.run_bgr(frame, gpu_preprocess=self.gpu_preprocess)
+        else:
+            for _ in range(runs):
+                self.pose_model.predict(frame, imgsz=self.imgsz, verbose=False, device=self.device)
+
     def reset_tracking(self):
         """Resets active tracking locks when threat clears."""
         self.active_threat_actor_id = None
         self.last_actor_bbox = None
         self.last_weapon_bbox = None
+        if self._byte_tracker is not None:
+            self._byte_tracker.reset()
 
     def update_weapon_anchor(self, weapon_bbox: Optional[List[float]]):
         """Updates the weapon location used to anchor initial actor tracking."""
@@ -174,33 +233,72 @@ class Stage2aPoseTracker:
             - track_id: int or None
         """
         target_imgsz = imgsz or self.imgsz or (384, 640)
-        meta = None
-        if self.gpu_preprocess and isinstance(frame, np.ndarray):
-            inp, meta = letterbox_bgr_to_tensor(frame, imgsz=target_imgsz, device=self.device)
-            source = inp
+        if self.trt_runner is not None:
+            outputs, (scale_r, pad_x, pad_y, orig_h, orig_w) = self.trt_runner.run_bgr(
+                frame, gpu_preprocess=self.gpu_preprocess
+            )
+            out = outputs["output0"][0].float()  # (300, 57): [x1, y1, x2, y2, conf, cls, 17*3]
+            mask = out[:, 4] >= _BYTETRACK_DEFAULTS.track_low_thresh
+            if not mask.any():
+                return np.zeros((17, 2), dtype=np.float32), None, None
+            sel = out[mask].cpu().numpy()
+            boxes_np = sel[:, :4].copy()
+            boxes_np[:, [0, 2]] = np.clip((boxes_np[:, [0, 2]] - pad_x) / scale_r, 0.0, float(orig_w))
+            boxes_np[:, [1, 3]] = np.clip((boxes_np[:, [1, 3]] - pad_y) / scale_r, 0.0, float(orig_h))
+            kpts_np = sel[:, 6:].reshape(-1, 17, 3)[:, :, :2].astype(np.float32, copy=True)
+            valid_k = (kpts_np[:, :, 0] != 0.0) | (kpts_np[:, :, 1] != 0.0)
+            kpts_np[:, :, 0] = np.where(valid_k, np.clip((kpts_np[:, :, 0] - pad_x) / scale_r, 0.0, float(orig_w)), 0.0)
+            kpts_np[:, :, 1] = np.where(valid_k, np.clip((kpts_np[:, :, 1] - pad_y) / scale_r, 0.0, float(orig_h)), 0.0)
+
+            det_arr = np.concatenate([boxes_np, sel[:, 4:6]], axis=1).astype(np.float32)
+            det_boxes = Boxes(det_arr, orig_shape=(orig_h, orig_w))
+            tracks = self._byte_tracker.update(det_boxes)
+            if len(tracks) > 0:
+                idx = tracks[:, -1].astype(int)
+                boxes_xyxy = tracks[:, :4].tolist()
+                track_ids = tracks[:, 4].astype(int).tolist()
+                kpts_all = kpts_np[idx]
+            else:
+                hi = det_arr[:, 4] >= _BYTETRACK_DEFAULTS.track_high_thresh
+                if not np.any(hi):
+                    return np.zeros((17, 2), dtype=np.float32), None, None
+                boxes_xyxy = boxes_np[hi].tolist()
+                track_ids = None
+                kpts_all = kpts_np[hi]
+            meta = None
         else:
-            source = frame
-        # ByteTrack must be named explicitly: the Ultralytics default (tracktrack/BoT-SORT) runs camera-motion
-        # compensation over the full-resolution frame, ~20 ms of CPU per call (26 ms vs 6 ms on the RTX 3050
-        # Edge PC at 1920x1440) and useless for a fixed camera.
-        res = self.pose_model.track(
-            source,
-            persist=True,
-            imgsz=target_imgsz,
-            verbose=False,
-            device=self.device,
-            tracker="bytetrack.yaml",
-        )
+            meta = None
+            if self.gpu_preprocess and isinstance(frame, np.ndarray):
+                inp, meta = letterbox_bgr_to_tensor(frame, imgsz=target_imgsz, device=self.device)
+                source = inp
+            else:
+                source = frame
+            # ByteTrack must be named explicitly: the Ultralytics default (tracktrack/BoT-SORT) runs camera-motion
+            # compensation over the full-resolution frame, ~20 ms of CPU per call (26 ms vs 6 ms on the RTX 3050
+            # Edge PC at 1920x1440) and useless for a fixed camera.
+            res = self.pose_model.track(
+                source,
+                persist=True,
+                imgsz=target_imgsz,
+                verbose=False,
+                device=self.device,
+                tracker="bytetrack.yaml",
+            )
 
-        if len(res) == 0 or not hasattr(res[0], "boxes") or len(res[0].boxes) == 0:
-            return np.zeros((17, 2), dtype=np.float32), None, None
+            if len(res) == 0 or not hasattr(res[0], "boxes") or len(res[0].boxes) == 0:
+                return np.zeros((17, 2), dtype=np.float32), None, None
 
-        boxes_xyxy = res[0].boxes.xyxy.cpu().numpy().tolist()
-        if meta is not None:
-            boxes_xyxy = unletterbox_boxes(boxes_xyxy, meta)
-        track_ids = None
-        if hasattr(res[0].boxes, "id") and res[0].boxes.id is not None:
-            track_ids = res[0].boxes.id.cpu().numpy().astype(int).tolist()
+            boxes_xyxy = res[0].boxes.xyxy.cpu().numpy().tolist()
+            if meta is not None:
+                boxes_xyxy = unletterbox_boxes(boxes_xyxy, meta)
+            track_ids = None
+            if hasattr(res[0].boxes, "id") and res[0].boxes.id is not None:
+                track_ids = res[0].boxes.id.cpu().numpy().astype(int).tolist()
+            kpts_all = (
+                res[0].keypoints.xy.cpu().numpy().astype(np.float32)
+                if (hasattr(res[0], "keypoints") and res[0].keypoints is not None)
+                else None
+            )
 
         selected_idx = 0
 
@@ -252,14 +350,10 @@ class Stage2aPoseTracker:
         active_id = track_ids[selected_idx] if track_ids is not None else None
 
         # Extract keypoints
-        if hasattr(res[0], "keypoints") and res[0].keypoints is not None:
-            kpts_all = res[0].keypoints.xy.cpu().numpy().astype(np.float32)
-            if len(kpts_all) > selected_idx:
-                raw_kpts = kpts_all[selected_idx]  # shape (17, 2)
-                if meta is not None:
-                    raw_kpts = unletterbox_keypoints(raw_kpts, meta)
-            else:
-                raw_kpts = np.zeros((17, 2), dtype=np.float32)
+        if kpts_all is not None and len(kpts_all) > selected_idx:
+            raw_kpts = kpts_all[selected_idx]  # shape (17, 2)
+            if meta is not None:
+                raw_kpts = unletterbox_keypoints(raw_kpts, meta)
         else:
             raw_kpts = np.zeros((17, 2), dtype=np.float32)
 

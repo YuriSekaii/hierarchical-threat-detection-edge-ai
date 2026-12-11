@@ -823,3 +823,125 @@ How do all 34 models (15 Stage 1 + 16 Stage 2a + 3 Stage 2b Champion 2 cascade) 
 - [`scripts/bench_jetson_trt.py`](../scripts/bench_jetson_trt.py)
 - [`results/amp_edge_speed/jetson_agx_orin_bench.json`](../results/amp_edge_speed/jetson_agx_orin_bench.json)
 - [`reports/MODIFICATION_REPORT_AMP_EDGE_SPEED.md`](../reports/MODIFICATION_REPORT_AMP_EDGE_SPEED.md)
+
+---
+
+## Lab PC (`RTX 3090`, TensorRT `11.3.0.99`) CUDA Graph Profiling & Production `TRTCudaGraphRunner` Integration
+
+### 1. Question
+How much pure-GPU and end-to-end speedup does eliminating Ultralytics `AutoBackend` and capturing static TensorRT engines into `torch.cuda.CUDAGraph` deliver across Stage 1, Stage 2a, and Stage 2b (`relabel_v1`) on the Lab PC (`RTX 3090`), and does wiring a shared [`src/trt_runner.py`](../src/trt_runner.py) (`TRTCudaGraphRunner`) directly into production preserve exact accuracy?
+
+### 2. What Was Implemented & Run
+- Added [`src/trt_runner.py`](../src/trt_runner.py) (`TRTCudaGraphRunner`): strips Ultralytics' 4-byte JSON header, pins static GPU IO tensors and pinned uint8 staging buffers on the target CUDA device (`with torch.cuda.device(self.device)` for multi-GPU safety), captures `torch.cuda.CUDAGraph` on startup with automatic fallback to `execute_async_v3`, and includes a built-in zero-diff self-check.
+- Wired `TRTCudaGraphRunner` (`use_cuda_graph=True` default for TensorRT) into [`src/stage1_detector.py`](../src/stage1_detector.py), [`src/stage2a_pose_tracker.py`](../src/stage2a_pose_tracker.py) (feeding decoded detections directly to `ultralytics.trackers.byte_tracker.BYTETracker`), and [`src/stage2b_staircase.py`](../src/stage2b_staircase.py), keeping lazy `.model`/`.pose_model` fallback for legacy scripts and PyTorch eager mode intact.
+- Updated [`src/inference_production_pipeline.py`](../src/inference_production_pipeline.py) (`_warmup_pose` -> `stage2a_tracker.warmup(dummy)`) and [`scripts/bench_full_pipeline_e2e.py`](../scripts/bench_full_pipeline_e2e.py) (`_reset_tracker_state`).
+
+Commands run:
+```powershell
+.\.venv\Scripts\python.exe -u scripts\bench_cuda_graph_lab.py --device cuda:0
+.\.venv\Scripts\python.exe src\trt_runner.py
+.\.venv\Scripts\python.exe tests\test_gpu_preprocess.py
+.\.venv\Scripts\python.exe src\inference_production_pipeline.py --dry-run --backend tensorrt
+.\.venv\Scripts\python.exe src\inference_production_pipeline.py --dry-run --backend pytorch
+.\.venv\Scripts\python.exe -u scripts\bench_full_pipeline_e2e.py --device cuda:0 --backend tensorrt --out results\e2e_benchmark\e2e_relabel_v1_trt_cudagraph.json
+```
+
+### 3. Results — Pure GPU (`RTX 3090`, `B=1`, `50` warmup + `300` iters, `max_abs_diff = 0.0` on all 10 engines)
+
+| Model | Stage | TRT Layers | Normal GPU (ms) | **CUDA Graph GPU (ms / FPS)** | **GPU Speedup** | Normal Wall (ms) | **Graph Wall (ms / Speedup)** |
+|---|---|---:|---:|---|---:|---:|---|
+| **`stage1_26n_kd26x_fp16` (Baseline)** | S1 | 249 | 1.517 | **0.690 / 1,449** | **2.20×** | 1.644 | **0.831 (1.98×)** |
+| `stage1_26n_kd26x_pruned25_fp16` | S1 | 248 | 1.347 | 0.700 / 1,429 | 1.92× | 1.441 | 0.833 (1.73×) |
+| `stage1_26s_fp16` | S1 | 271 | 1.769 | 0.969 / 1,032 | 1.82× | 1.871 | 1.106 (1.69×) |
+| `stage1_26s_pruned30_v2_fp16` | S1 | 258 | 1.471 | 0.825 / 1,212 | 1.78× | 1.599 | 0.947 (1.69×) |
+| **`stage2a_26n_kd26x_fp16` (Baseline)** | S2a | 274 | 1.574 | **0.742 / 1,348** | **2.12×** | 1.690 | **0.876 (1.93×)** |
+| `stage2a_26n_kd26x_pruned25_fp16` | S2a | 246 | 1.433 | 0.707 / 1,414 | 2.03× | 1.559 | 0.859 (1.81×) |
+| `stage2a_26s_fp16` | S2a | 274 | 1.547 | 0.960 / 1,042 | 1.61× | 1.638 | 1.087 (1.51×) |
+| `stage2b_pc3d_tier3_relabel_v1` | S2b | 28 | 0.344 | **0.275 / 3,636** | 1.25× | 0.456 | 0.403 (1.13×) |
+| `stage2b_pc3d_dt3_relabel_v1` | S2b | 28 | 0.349 | **0.280 / 3,571** | 1.25× | 0.433 | 0.414 (1.05×) |
+| `stage2b_stgcn_relabel_v1` | S2b | 60 | 0.794 | **0.621 / 1,610** | 1.28× | 1.010 | 0.743 (1.36×) |
+| **Stage 2b 3-model blend (`relabel_v1`)** | S2b | 116 | — | — | — | 2.385 | **1.295 (1.84×, diff=0.0)** |
+
+### 4. Verification & Parity
+- **715-image Ground Truth Dataset (`Stage1WeaponDetector(use_cuda_graph=True)` @ `conf=0.22`):** `Acc 81.27% | P 67.22% | R 84.58% | F1 74.91% | Spec 79.63% (TP=203, FP=99, FN=37, TN=387)` — **100% identical to pre-CUDA-Graph baseline.**
+- **24-take raw `.avi` E2E replay (`e2e_relabel_v1_trt_cudagraph.json`):** **100% exact parity** on every split (`test14` `140/142`, `test31` `40/42`, `test_confuser` `0/10` FA, `042_put_down_table` `0` FA), while cutting real E2E medians by **1.54×–2.43×** on Stage 1 (`9.84–14.67 ms -> 5.79–7.21 ms`), **1.52×–1.80×** on Stage 2a (`9.57–10.09 ms -> 5.32–6.64 ms`), and **1.03×–1.32×** on Stage 2b (`12.67–13.68 ms -> 9.58–13.28 ms`). See [`reports/MODIFICATION_REPORT_E2E_PIPELINE_BENCHMARK.md`](MODIFICATION_REPORT_E2E_PIPELINE_BENCHMARK.md) Section 8 for full split tables.
+- **What was not checked:** RTX 3050 Edge PC and Jetson Orin/Nano E2E timings with the new production `TRTCudaGraphRunner` wired in.
+
+---
+
+## Stage 1 P3+P4-Only Scale Pruning (`headcut` & `nop5bb`, Knife-Only Architectural Cut)
+
+### 1. Question
+Earlier `-25%` channel-width pruning on `YOLO26n` collapsed small-knife GT recall by `-12%` (`85.0% -> 72.9–73.3%`) while barely reducing TRT layer count (`249 -> 238`). Because handheld knives in CCTV/webcam views sit at small/medium scales (P3/8, P4/16), does **cutting the entire P5/32 scale** instead of narrowing channels preserve accuracy while cutting far more layers, parameters, and latency (especially for future original Jetson Nano `sm_53` deployment)?
+
+### 2. What Was Built & Run
+- Added [`scripts/build_stage1_p3p4_inits.py`](../scripts/build_stage1_p3p4_inits.py) and generalized [`scripts/train_stage1_qad.py`](../scripts/train_stage1_qad.py) to support 2-scale (`P3, P4`) students via `nn_model.model[-1].f` anchor slicing against the 3-scale `YOLO26x` teacher:
+  1. **`p3p4_headcut` (`stage1_yolo26n_p3p4_headcut_kd26x_fp16`)**: keeps backbone layers `0–10` (`P5 + SPPF + C2PSA`) for global background context, drops P5 bottom-up neck (`layers 20–22`) and P5 Detect head (`568/568` weights transferred from `stage1_yolo26n_kd26x_fp16_best.pt`), fine-tuned 30 epochs (`bs=32, lr=3e-4, EMA, o2m+o2o+KD+OSA`).
+  2. **`p3p4_nop5bb` (`stage1_yolo26n_p3p4_nop5bb_kd26x_fp16`)**: also drops backbone P5 + `C2PSA` (attaching `SPPF` directly on P4/16 — **100% pure Conv + SPPF, zero attention ops** for Jetson Nano TRT 8.2.1; `341/412` weights transferred), distilled 60 epochs (`bs=32, lr=1.5e-3, EMA, o2m+o2o+KD+CrossKD+OSA`).
+
+Commands run:
+```powershell
+.\.venv\Scripts\python.exe scripts\build_stage1_p3p4_inits.py
+.\.venv\Scripts\python.exe -u scripts\train_stage1_qad.py --device cuda:0 --student-pt weights\stage1_yolo26n_p3p4_headcut_init.pt --teacher-pt weights\stage1_repro846_teachergtclean_p250.pt --no-quant --use-yolo-aug --imgsz 640 --close-mosaic 5 --ema --use-o2m --epochs 30 --warmup-epochs 2 --batch-size 32 --lr 3e-4 --sup-weight 1.0 --kd-weight 1.5 --cross-weight 0.0 --osa-weight 0.5 --save-metric rf1 --workers 4 --out-stem stage1_yolo26n_p3p4_headcut_kd26x_fp16
+.\.venv\Scripts\python.exe -u scripts\train_stage1_qad.py --device cuda:1 --student-pt weights\stage1_yolo26n_p3p4_nop5bb_init.pt --teacher-pt weights\stage1_repro846_teachergtclean_p250.pt --no-quant --use-yolo-aug --imgsz 640 --close-mosaic 10 --ema --use-o2m --epochs 60 --warmup-epochs 3 --batch-size 32 --lr 1.5e-3 --sup-weight 1.0 --kd-weight 1.5 --cross-weight 0.5 --osa-weight 0.5 --save-metric rf1 --workers 4 --out-stem stage1_yolo26n_p3p4_nop5bb_kd26x_fp16
+.\.venv\Scripts\python.exe -u scripts\bench_full_pipeline_e2e.py --device cuda:0 --backend tensorrt --stage1-weights weights\stage1_yolo26n_p3p4_headcut_kd26x_fp16.engine --out results\e2e_benchmark\e2e_p3p4_headcut_trt.json
+.\.venv\Scripts\python.exe -u scripts\bench_full_pipeline_e2e.py --device cuda:1 --backend tensorrt --stage1-weights weights\stage1_yolo26n_p3p4_nop5bb_kd26x_fp16.engine --out results\e2e_benchmark\e2e_p3p4_nop5bb_trt.json
+```
+
+### 3. Results (`RTX 3090`, `384x640` FP16 + 715-Image GT + 24-Take Raw-Video E2E)
+
+| Model | Fused Params / MACs | TRT Layers / Size | Norm GPU (ms) | **Graph GPU (ms / FPS / vs base)** | GT `@0.22` (P / R / **F1** / OOD FP) | 24-Take E2E (`test14` / `test31` / `confuser`) |
+|---|---|---:|---:|---|---|---|
+| `baseline` (`YOLO26n` P3+P4+P5) | `2.505M` / `1.733G` | 249 / 26.5 MB | 1.515 | 0.688 / 1,453 / 1.00× | 67.22% / 84.58% / 74.91% / 18 | `140/142` (`10ep`) / `40/42` (`3ep`) / **`0` (`10/10`)** |
+| `width-pruned25` *(prior ref)* | `~1.8M` / `1.316G` | 248 / 26.6 MB | 1.347 | 0.700 / 1,429 / 0.98× | 67.69% / 73.33% / 70.40% / 26 (`@0.20`) | — |
+| **`p3p4_headcut`** *(no P5 neck/head)* | **`1.703M` (`-32%`)** / `1.554G` | **218** / 25.0 MB | **1.266** | **0.574 / 1,742 / 1.20×** | **69.83% / 85.83% / 77.01% / 16** | `140/142` (`10ep`) / `40/42` (`3ep`) / `9` (`9/10`, `048`) |
+| **`p3p4_nop5bb`** *(pure Conv+SPPF)* | **`0.572M` (`-77%`)** / **`1.223G`** | **128 (`-49%`)** / **22.2 MB** | **0.838 (`1.81×`)** | **0.426 / 2,347 / 1.62×** | 69.52% / 77.92% / 73.48% / **14** | **`140/142` (`9ep`)** / **`40/42` (`3ep`)** / **`0` (`10/10`)** |
+
+### 4. Key Findings
+1. **Scale pruning strictly outperforms channel-width pruning on small-knife detection:** Removing P5/32 completely (`p3p4_nop5bb`, `0.572M` params, `128` TRT layers, zero attention) beats `-25%` width-pruned `YOLO26n` on both speed (`0.426 ms` vs `0.700 ms` Graph = `1.64×` faster; `0.838 ms` vs `1.347 ms` normal) AND GT accuracy (`73.48%` vs `70.40%` F1, `14` vs `26` OOD FPs), while matching the full `2.505M` baseline end-to-end on all 24 raw takes (**`140/142` `test14` with 1 fewer FD episode, `40/42` `test31`, `10/10` clean `test_confuser`**).
+2. **`p3p4_headcut` (`1.703M`, `218` layers) beats baseline on every GT metric** (`77.01%` vs `74.91%` F1 `@0.22`, `77.86%` `@0.25`, `+1.25%` R, `-2` OOD FPs, `1.20×` faster), but let 1 confuser burst through on `048_phone_strike` (`9/10` clean at both `0.22` and `0.25`), so baseline `stage1_yolo26n_kd26x_fp16` remains the promoted default while `p3p4_nop5bb` is the strongest ultra-light Jetson Nano (`sm_53`, TRT 8.2.1) Stage 1 candidate.
+3. **What was not checked:** RTX 3050 Edge PC and original Jetson Nano (`sm_53`) actual hardware timings for `p3p4_headcut` and `p3p4_nop5bb`.
+
+---
+
+## Stage 2a Jetson-Nano Speed Levers (`pose_stride=2` & `256x416`)
+
+### 1. Question
+When targeting a compute-limited original Jetson Nano (`sm_53`, 128 Maxwell cores, where Stage 2a at 30 FPS is ~18× more GPU work than Stage 1 at 3 FPS), how much Stage 2a compute can we cut via **(a)** continuous 15 FPS extraction (`pose_stride=2` + linear interpolation), **(b)** lower pose resolution (`256x416`, `0.969G` vs `2.235G` MACs = `2.31×` fewer MACs), and **(c)** both combined (`~3.8×` total Stage 2a FLOPs cut), and what is the exact impact on 24-take raw-video event catch and false alarms?
+
+### 2. What Was Run
+Exported `weights/yolo26n-pose_kd26x_fp16_best.pt` to `weights/yolo26n-pose_kd26x_256x416_fp16.{fp32.onnx,fp16.onnx,engine}` (`18.81 MB` vs `33.38 MB`, `0.969G` vs `2.235G` MACs, `0.638 ms` vs `0.737 ms` RTX 3090 Graph) and ran all 3 levers through `scripts/bench_full_pipeline_e2e.py` (all 24 raw `.avi` takes, `relabel_v1` 3-model Stage 2b blend, `Δ = 30` frames):
+
+```powershell
+.\.venv\Scripts\python.exe -u scripts\bench_full_pipeline_e2e.py --device cuda:0 --backend tensorrt --pose-stride 2 --out results\e2e_benchmark\e2e_nano_s2a_stride2.json
+.\.venv\Scripts\python.exe -u scripts\bench_full_pipeline_e2e.py --device cuda:0 --backend tensorrt --stage2a-weights weights\yolo26n-pose_kd26x_256x416_fp16.engine --pose-stride 1 --out results\e2e_benchmark\e2e_nano_s2a_256x416.json
+.\.venv\Scripts\python.exe -u scripts\bench_full_pipeline_e2e.py --device cuda:0 --backend tensorrt --stage2a-weights weights\yolo26n-pose_kd26x_256x416_fp16.engine --pose-stride 2 --out results\e2e_benchmark\e2e_nano_s2a_256x416_stride2.json
+```
+
+### 3. Results (24-Take Raw-Video E2E, `Δ = 30` frames)
+
+| Stage 2a Mode | MACs/frame (`vs base`) | `test14` Pose Calls (`vs base`) | Est. Total S2a FLOPs | `test14` Catch | `test14` FD (`FA/min`) | `test31` Catch | `test31` FD | `test_confuser` | `S2a` E2E Med (3090) |
+|---|---:|---:|---:|---|---|---|---|---|---:|
+| Baseline (`384x640`, `stride=1`) | `2.235G` (`1.00×`) | 15,290 (`1.00×`) | `1.00×` | **140/142 (98.6%)** | 36 / 10ep (`1.07`) | **40/42 (95.2%)** | 12 / 3ep | `0` (`10/10`) | 6.22 ms |
+| **`384x640`, `pose_stride=2` (15 FPS)** | `2.235G` (`1.00×`) | **9,378 (`0.61×`)** | **`0.61×` (`1.63×` less)** | **140/142 (98.6%)** | **34 / 10ep (`1.07`)** | **40/42 (95.2%)** | **11 / 3ep** | **`0` (`10/10`)** | 6.14 ms |
+| `256x416`, `stride=1` (30 FPS) | **`0.969G` (`0.43×`)** | 15,290 (`1.00×`) | `0.43×` (`2.31×` less) | 134/142 (94.4%) | **19 / 4ep (`0.43`)** | 39/42 (92.9%) | **3 / 2ep** | `0` (`10/10`) | 5.28 ms |
+| `256x416`, `pose_stride=2` (15 FPS) | **`0.969G` (`0.43×`)** | **9,378 (`0.61×`)** | **`0.27×` (`3.76×` less)** | 133/142 (93.7%) | **18 / 4ep (`0.43`)** | 39/42 (92.9%) | **3 / 2ep** | `0` (`10/10`) | **5.04 ms** |
+
+### 4. Key Findings
+1. **Continuous 15 FPS Stage 2a (`pose_stride=2` + linear interpolation) is a free ~39% Stage 2a compute cut:** Zero lost events (`140/142` `test14`, `40/42` `test31`, `10/10` clean confuser) and slightly fewer normal-action FD clips (`36 -> 34`, `12 -> 11`), requiring zero weight changes.
+2. **Dropping Stage 2a to `256x416` (+ optional `pose_stride=2`) cuts total Stage 2a FLOPs by `2.31×–3.76×`** and cuts normal-action FA/min by **60%** (`1.07 -> 0.43 FA/min`, `test31` FD `12 -> 3`), at a `-4.2%..-4.9%` catch trade-off (`98.6% -> 94.4% / 93.7%` on `test14`, `95.2% -> 92.9%` on `test31`) because Stage 2b thresholds were calibrated on `384x640` skeletons.
+3. **What was not checked:** Retraining/re-calibrating `Stage 2b` thresholds on `256x416` keypoints (likely recovers part of the `-4%` catch), and real Jetson Nano (`sm_53`, TRT 8.2.1) runtime timings.
+
+### 5. Files
+- [`src/trt_runner.py`](../src/trt_runner.py)
+- [`scripts/bench_cuda_graph_lab.py`](../scripts/bench_cuda_graph_lab.py)
+- [`scripts/build_stage1_p3p4_inits.py`](../scripts/build_stage1_p3p4_inits.py)
+- [`results/amp_edge_speed/rtx3090_cuda_graph_bench.json`](../results/amp_edge_speed/rtx3090_cuda_graph_bench.json)
+- [`results/amp_edge_speed/stage1_p3p4_comparison.json`](../results/amp_edge_speed/stage1_p3p4_comparison.json)
+- [`results/e2e_benchmark/e2e_relabel_v1_trt_cudagraph.json`](../results/e2e_benchmark/e2e_relabel_v1_trt_cudagraph.json)
+- [`results/e2e_benchmark/e2e_p3p4_headcut_trt.json`](../results/e2e_benchmark/e2e_p3p4_headcut_trt.json)
+- [`results/e2e_benchmark/e2e_p3p4_headcut_conf025_trt.json`](../results/e2e_benchmark/e2e_p3p4_headcut_conf025_trt.json)
+- [`results/e2e_benchmark/e2e_p3p4_nop5bb_trt.json`](../results/e2e_benchmark/e2e_p3p4_nop5bb_trt.json)
+- [`results/e2e_benchmark/e2e_nano_s2a_stride2.json`](../results/e2e_benchmark/e2e_nano_s2a_stride2.json)
+- [`results/e2e_benchmark/e2e_nano_s2a_256x416.json`](../results/e2e_benchmark/e2e_nano_s2a_256x416.json)
+- [`results/e2e_benchmark/e2e_nano_s2a_256x416_stride2.json`](../results/e2e_benchmark/e2e_nano_s2a_256x416_stride2.json)

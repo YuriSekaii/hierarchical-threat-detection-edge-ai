@@ -154,12 +154,23 @@ def _clean_copy_for_save(m):
 
 
 def _attach_neck_hooks(nn_model, store: dict):
+    neck_ids = tuple(int(i) for i in nn_model.model[-1].f)
     handles = []
-    for idx in (16, 19, 22):
+    for idx in neck_ids:
         handles.append(
             nn_model.model[idx].register_forward_hook(lambda mod, inp, out, k=idx: store.__setitem__(k, out))
         )
-    return handles
+    return handles, neck_ids
+
+
+def _slice_pred_scales(pred: dict, n_anchors: int, n_scales: int) -> dict:
+    if pred["scores"].shape[-1] == n_anchors:
+        return pred
+    return {
+        "boxes": pred["boxes"][..., :n_anchors],
+        "scores": pred["scores"][..., :n_anchors],
+        "feats": pred["feats"][:n_scales],
+    }
 
 
 def compute_osa_loss(feats_s, feats_t, batch, device):
@@ -477,8 +488,9 @@ def main():
     s_head = student.model[-1]
 
     feats_s, feats_t = {}, {}
-    _attach_neck_hooks(student, feats_s)
-    _attach_neck_hooks(teacher, feats_t)
+    _, s_neck_ids = _attach_neck_hooks(student, feats_s)
+    _, t_neck_ids = _attach_neck_hooks(teacher, feats_t)
+    n_s_scales = len(s_neck_ids)
 
     with torch.no_grad():
         dummy_probe = torch.zeros(1, 3, 384, 640, device=device)
@@ -486,8 +498,8 @@ def main():
         teacher.eval()
         _ = student(dummy_probe)
         _ = teacher(dummy_probe)
-        s_chs = [int(feats_s[k].shape[1]) for k in (16, 19, 22)]
-        t_chs = [int(feats_t[k].shape[1]) for k in (16, 19, 22)]
+        s_chs = [int(feats_s[k].shape[1]) for k in s_neck_ids]
+        t_chs = [int(feats_t[k].shape[1]) for k in t_neck_ids[:n_s_scales]]
         feats_s.clear()
         feats_t.clear()
 
@@ -558,13 +570,15 @@ def main():
             B = imgs.shape[0]
 
             _ = student(imgs)
-            flist_s = [feats_s[16], feats_s[19], feats_s[22]]
+            flist_s = [feats_s[k] for k in s_neck_ids]
             s_o2o = s_head.forward_head(flist_s, **s_head.one2one)
+            n_s_anc = s_o2o["scores"].shape[-1]
 
             with torch.no_grad():
                 _ = teacher(imgs)
-                flist_t = [feats_t[16], feats_t[19], feats_t[22]]
+                flist_t = [feats_t[k] for k in t_neck_ids]
                 t_o2o = t_head.forward_head(flist_t, **t_head.one2one)
+                t_o2o_s = _slice_pred_scales(t_o2o, n_s_anc, n_s_scales)
 
             l_sup_vec, _ = e2e_loss.one2one.loss(s_o2o, batch_dev)
             l_sup = l_sup_vec.sum() / B
@@ -579,21 +593,23 @@ def main():
                 l_sup = 0.5 * l_sup + 0.5 * (l_o2m_vec.sum() / B)
                 with torch.no_grad():
                     t_o2m = t_head.forward_head(flist_t, **t_head.one2many)
-                l_kd_cls_o2o, l_kd_box_o2o = compute_distill_pair(s_head, s_o2o, t_o2o, qfl=False)
-                l_kd_cls_o2m, l_kd_box_o2m = compute_distill_pair(s_head, s_o2m, t_o2m, qfl=False)
+                    t_o2m_s = _slice_pred_scales(t_o2m, n_s_anc, n_s_scales)
+                l_kd_cls_o2o, l_kd_box_o2o = compute_distill_pair(s_head, s_o2o, t_o2o_s, qfl=False)
+                l_kd_cls_o2m, l_kd_box_o2m = compute_distill_pair(s_head, s_o2m, t_o2m_s, qfl=False)
                 l_kd_cls = 0.5 * l_kd_cls_o2o + 0.5 * l_kd_cls_o2m
                 l_kd_box = 0.5 * l_kd_box_o2o + 0.5 * l_kd_box_o2m
             else:
-                l_kd_cls, l_kd_box = compute_distill_pair(s_head, s_o2o, t_o2o, qfl=False)
+                l_kd_cls, l_kd_box = compute_distill_pair(s_head, s_o2o, t_o2o_s, qfl=False)
 
             adapted_s = [ad(fs) for ad, fs in zip(adapters, flist_s)] if adapters is not None else flist_s
             if args.cross_weight > 0:
-                cross_o2o = t_head.forward_head(adapted_s, **t_head.one2one)
-                l_cross_cls, l_cross_box = compute_distill_pair(t_head, cross_o2o, t_o2o, qfl=True)
+                cross_in = adapted_s + [ft.detach() for ft in flist_t[n_s_scales:]]
+                cross_o2o = _slice_pred_scales(t_head.forward_head(cross_in, **t_head.one2one), n_s_anc, n_s_scales)
+                l_cross_cls, l_cross_box = compute_distill_pair(s_head, cross_o2o, t_o2o_s, qfl=True)
             else:
                 l_cross_cls = l_cross_box = torch.tensor(0.0, device=device)
             if args.osa_weight > 0:
-                l_osa = compute_osa_loss(adapted_s, flist_t, batch, device)
+                l_osa = compute_osa_loss(adapted_s, flist_t[:n_s_scales], batch, device)
             else:
                 l_osa = torch.tensor(0.0, device=device)
 

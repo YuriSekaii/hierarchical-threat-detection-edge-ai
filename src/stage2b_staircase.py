@@ -32,6 +32,7 @@ if REPO_DIR not in sys.path:
 from src.skeleton_utils import normalize_skeleton_clip
 from models.ensemble_super import load_model_instance, compute_relative_mahalanobis_distance
 from src.engine_builder import ensure_engine, get_hardware_precision
+from src.trt_runner import TRTCudaGraphRunner
 
 
 def blend_probs(probs) -> float:
@@ -109,53 +110,61 @@ def rasterize_heatmap_from_coords(
 class TensorRTActionModel:
     """
     Ultra-low latency, zero-copy TensorRT inference engine for Action models.
-    Executes directly on PyTorch GPU CUDA pointers without host memory round-trips.
+    Uses TRTCudaGraphRunner (static buffers + CUDA Graph capture) to remove per-layer
+    launch overhead while preserving exact numerical parity.
     """
-    def __init__(self, engine_path: str, input_name: str, device: str = "cuda:0", onnx_path: Optional[str] = None):
+    def __init__(
+        self,
+        engine_path: str,
+        input_name: str,
+        device: str = "cuda:0",
+        onnx_path: Optional[str] = None,
+        use_cuda_graph: bool = True,
+    ):
         self.device = torch.device(device)
-        global trt
-        if trt is None:
-            from src.engine_builder import ensure_tensorrt
-            trt = ensure_tensorrt()
-        self.runtime = trt.Runtime(trt.Logger(trt.Logger.ERROR))
-        with open(engine_path, "rb") as f:
-            engine_bytes = f.read()
-        self.engine = self.runtime.deserialize_cuda_engine(engine_bytes)
-        if self.engine is None:
+        self.input_name = input_name
+        try:
+            self.runner = TRTCudaGraphRunner(
+                engine_path,
+                device=device,
+                use_cuda_graph=use_cuda_graph,
+                input_name=input_name,
+            )
+        except Exception:
             if onnx_path and os.path.exists(onnx_path):
                 print(f"[STAGE 2b WARNING] Incompatible or corrupted engine detected: {os.path.basename(engine_path)}")
                 print(f"                   Recompiling from ONNX blueprint {os.path.basename(onnx_path)}...")
                 if os.path.exists(engine_path):
                     os.remove(engine_path)
                 ensure_engine(onnx_path, engine_path, workspace_gb=1.0)
-                with open(engine_path, "rb") as f:
-                    self.engine = self.runtime.deserialize_cuda_engine(f.read())
-            if self.engine is None:
-                raise RuntimeError(f"[STAGE 2b] Failed to deserialize TensorRT engine: {engine_path}")
-        self.context = self.engine.create_execution_context()
-        self.input_name = input_name
-        self.stream = torch.cuda.Stream(device=self.device)
+                self.runner = TRTCudaGraphRunner(
+                    engine_path,
+                    device=device,
+                    use_cuda_graph=use_cuda_graph,
+                    input_name=input_name,
+                )
+            else:
+                raise
+        self.engine = self.runner.engine
+        self.context = self.runner.context
+        self.stream = self.runner.stream
 
     def __call__(self, x: torch.Tensor, return_features: bool = True) -> Tuple[torch.Tensor, torch.Tensor]:
         if not x.is_cuda:
             x = x.to(self.device)
         B = x.shape[0]
+        if B == 1:
+            out = self.runner.run_tensor(x)
+            if return_features:
+                return out["logits"], out["feats"]
+            return out["logits"]
+
         logits_list = []
         feats_list = []
-
         for b in range(B):
-            single_x = x[b:b+1].contiguous()
-            logits = torch.empty(1, 1, device=self.device, dtype=torch.float32)
-            feats = torch.empty(1, 256, device=self.device, dtype=torch.float32)
-            self.context.set_tensor_address(self.input_name, single_x.data_ptr())
-            self.context.set_tensor_address("logits", logits.data_ptr())
-            self.context.set_tensor_address("feats", feats.data_ptr())
-            # a failed run leaves the outputs uninitialised, which would read as "no threat"
-            if not self.context.execute_async_v3(self.stream.cuda_stream):
-                raise RuntimeError("[STAGE 2b] TensorRT inference failed; restart the pipeline")
-            self.stream.synchronize()
-            logits_list.append(logits)
-            feats_list.append(feats)
+            out = self.runner.run_tensor(x[b:b+1])
+            logits_list.append(out["logits"])
+            feats_list.append(out["feats"])
 
         all_logits = torch.cat(logits_list, dim=0)
         all_feats = torch.cat(feats_list, dim=0)

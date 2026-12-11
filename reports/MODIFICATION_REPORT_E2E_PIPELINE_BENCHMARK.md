@@ -128,3 +128,23 @@ How does the complete production pipeline perform end-to-end from raw video (`19
 | `042_put_down_table` *(sep.)* | **Track 3-hit (`v2`)** | 114 | **34** (`6 / 15 / 0 / 13`) | **9** | **197** | — | **0 / 0 (0.00)** |
 
 - **Takeaway:** Upgrading to per-track 3-hit arming with `max_move=6.0` eliminated **all 3** `test_confuser` false-alarm episodes (`27 -> 0` FD clips, `45 -> 0` Stage 2a clips, `10/10` clean takes) with **zero loss** in real knife attack event catch (`140/142` on `test14`, `40/42` on `test31`). Note: `test14` had 1 less armed episode (`21 -> 20`) which split 1 existing `027` FD window into 2 smaller episodes (`FD clips 37 -> 36`, `ep 9 -> 10`).
+
+---
+
+## 8. Before vs. After: Production Direct TensorRT + CUDA Graph (`TRTCudaGraphRunner`)
+
+Wired [`src/trt_runner.py`](../src/trt_runner.py) (`use_cuda_graph=True` default) directly into Stage 1, Stage 2a (+ direct `BYTETracker`), and Stage 2b (`relabel_v1`), bypassing Ultralytics `AutoBackend` per-call overhead and eliminating per-layer CPU launch overhead.
+
+```powershell
+.venv\Scripts\python.exe -u scripts/bench_full_pipeline_e2e.py --device cuda:0 --backend tensorrt --out results/e2e_benchmark/e2e_relabel_v1_trt_cudagraph.json
+```
+
+| Split | Event Catch (`Δ=30`) | FD Clips / Ep | S1 Med / p95 (`Pre -> Graph`, Speedup) | S2a Med / p95 (`Pre -> Graph`, Speedup) | S2b Med / p95 (`Pre -> Graph`, Speedup) |
+|---|---|---|---:|---:|---:|
+| `test14_attacks` | `130/132 -> 130/132` (exact) | `7/4 -> 7/4` | `9.84/18.57 -> 6.41/15.40` (**1.54×**) | `9.81/12.97 -> 6.28/12.12` (**1.56×**) | `13.58/19.75 -> 11.15/21.21` (**1.22×**) |
+| `test14_normal_mixed` | `10/10 -> 10/10` (exact) | `29/6 -> 29/6` | `10.44/18.25 -> 6.22/16.79` (**1.68×**) | `9.82/13.02 -> 6.02/11.67` (**1.63×**) | `13.45/19.96 -> 10.83/19.33` (**1.24×**) |
+| `test31` | `40/42 -> 40/42` (exact) | `12/3 -> 12/3` | `8.27/11.46 -> 7.21/13.71` (**1.15×**) | `10.09/13.21 -> 6.64/14.64` (**1.52×**) | `13.68/20.84 -> 13.28/22.40` (**1.03×**) |
+| `test_confuser` | — (`10/10` clean) | `0/0 -> 0/0` | `14.67/20.72 -> 6.04/19.64` (**2.43×**) | — | — |
+| `042_put_down_table` | — (normal only) | `0/0 -> 0/0` | `9.08/16.89 -> 5.79/16.26` (**1.57×**) | `9.57/13.45 -> 5.32/10.47` (**1.80×**) | `12.67/19.15 -> 9.58/20.56` (**1.32×**) |
+
+- **Takeaway:** **100% exact parity** on every detection, gate verdict, event catch, and false detect across all 48,435 frames (`24` takes), while cutting real E2E median latency by **1.5×–2.4×** on Stage 1/2a and **1.2×–1.3×** on Stage 2b (pure-GPU Stage 1/2a/2b TRT forward sped up **2.20× / 2.12× / 1.84×**). Output saved to `results/e2e_benchmark/e2e_relabel_v1_trt_cudagraph.json`.

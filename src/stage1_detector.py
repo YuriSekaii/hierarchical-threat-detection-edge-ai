@@ -14,6 +14,7 @@ import os
 import sys
 import time
 from typing import Dict, List, Optional, Tuple, Union
+import cv2
 import numpy as np
 import torch
 from torchvision.ops import nms as tv_nms
@@ -25,6 +26,7 @@ if REPO_DIR not in sys.path:
 
 from src.engine_builder import ensure_engine, get_hardware_precision
 from src.gpu_preprocess import default_gpu_preprocess, letterbox_bgr_to_tensor, unletterbox_boxes
+from src.trt_runner import TRTCudaGraphRunner
 
 STAGE1_DEFAULT_STEM = "stage1_yolo26n_kd26x_fp16_best"
 STAGE1_DEFAULT_TRT_STEM = "stage1_yolo26n_kd26x_fp16"
@@ -96,6 +98,7 @@ class Stage1WeaponDetector:
         backend: str = "tensorrt",
         nms_iou: float = STAGE1_NMS_IOU,
         gpu_preprocess: Optional[bool] = None,
+        use_cuda_graph: bool = True,
     ):
         self.backend = backend.lower()
         if self.backend == "tensorrt":
@@ -116,6 +119,10 @@ class Stage1WeaponDetector:
         self.conf_threshold = conf_threshold
         self.imgsz = imgsz
         self.nms_iou = nms_iou
+        self.use_cuda_graph = bool(use_cuda_graph)
+        self.trt_runner: Optional[TRTCudaGraphRunner] = None
+        self._model = None
+        self._keep_class_ids: set = {1}
         if gpu_preprocess is None:
             self.gpu_preprocess = default_gpu_preprocess(self.device)
         else:
@@ -129,12 +136,12 @@ class Stage1WeaponDetector:
             if not os.path.exists(self.weights_path):
                 raise FileNotFoundError(f"[STAGE 1] PyTorch weights not found at: {self.weights_path}")
             print(f"[STAGE 1] Loading Distilled YOLO26n (PyTorch Eager) from {os.path.basename(self.weights_path)} on {self.device}...")
-            self.model = YOLO(self.weights_path, task="detect")
-            self.model.to(self.device)
-            if hasattr(self.model, "model") and self.model.model is not None:
-                self.model.model.end2end = True
-                if hasattr(self.model.model, "model") and len(self.model.model.model) > 0:
-                    last_module = self.model.model.model[-1]
+            self._model = YOLO(self.weights_path, task="detect")
+            self._model.to(self.device)
+            if hasattr(self._model, "model") and self._model.model is not None:
+                self._model.model.end2end = True
+                if hasattr(self._model.model, "model") and len(self._model.model.model) > 0:
+                    last_module = self._model.model.model[-1]
                     if hasattr(last_module, "end2end"):
                         last_module.end2end = True
             print(f"          -> Stage 1 Initialized (Conf={self.conf_threshold:.2f}, NMS={self.nms_iou:.2f}, PyTorch Eager)")
@@ -167,22 +174,53 @@ class Stage1WeaponDetector:
             )
 
             prec, _ = get_hardware_precision()
-            try:
-                self.model = YOLO(self.engine_path, task="detect")
-            except Exception as e:
-                print(f"[STAGE 1 WARNING] Failed to load engine ({e}). Re-compiling from ONNX blueprint...")
-                if os.path.exists(self.engine_path):
-                    os.remove(self.engine_path)
-                self.engine_path = ensure_engine(
-                    onnx_path=onnx_path,
-                    engine_path=engine_path,
-                    metadata=metadata,
-                    workspace_gb=1.0,
-                )
-                self.model = YOLO(self.engine_path, task="detect")
-            print(f"          -> Stage 1 Initialized (Conf={self.conf_threshold:.2f}, NMS={self.nms_iou:.2f}, Engine={os.path.basename(self.engine_path)})")
+            if self.use_cuda_graph:
+                try:
+                    self.trt_runner = TRTCudaGraphRunner(self.engine_path, device=self.device, use_cuda_graph=True)
+                except Exception as e:
+                    print(f"[STAGE 1 WARNING] Failed to load engine ({e}). Re-compiling from ONNX blueprint...")
+                    if os.path.exists(self.engine_path):
+                        os.remove(self.engine_path)
+                    self.engine_path = ensure_engine(
+                        onnx_path=onnx_path,
+                        engine_path=engine_path,
+                        metadata=metadata,
+                        workspace_gb=1.0,
+                    )
+                    self.trt_runner = TRTCudaGraphRunner(self.engine_path, device=self.device, use_cuda_graph=True)
+                meta_names = self.trt_runner.metadata.get("names", metadata["names"])
+                names_map = {int(k): str(v) for k, v in meta_names.items()} if isinstance(meta_names, dict) else {}
+                self._keep_class_ids = {k for k, v in names_map.items() if v.lower() in _WEAPON_CLASS_NAMES}
+                mode_tag = "Direct TRT + CUDA Graph" if self.trt_runner.cuda_graph_active else "Direct TRT"
+                print(f"          -> Stage 1 Initialized (Conf={self.conf_threshold:.2f}, NMS={self.nms_iou:.2f}, {mode_tag}, Engine={os.path.basename(self.engine_path)})")
+            else:
+                try:
+                    self._model = YOLO(self.engine_path, task="detect")
+                except Exception as e:
+                    print(f"[STAGE 1 WARNING] Failed to load engine ({e}). Re-compiling from ONNX blueprint...")
+                    if os.path.exists(self.engine_path):
+                        os.remove(self.engine_path)
+                    self.engine_path = ensure_engine(
+                        onnx_path=onnx_path,
+                        engine_path=engine_path,
+                        metadata=metadata,
+                        workspace_gb=1.0,
+                    )
+                    self._model = YOLO(self.engine_path, task="detect")
+                print(f"          -> Stage 1 Initialized (Conf={self.conf_threshold:.2f}, NMS={self.nms_iou:.2f}, Engine={os.path.basename(self.engine_path)})")
 
-    def predict(self, frame: np.ndarray, custom_conf: Optional[float] = None, imgsz: Optional[Union[int, Tuple[int, int]]] = None) -> Dict:
+    @property
+    def model(self):
+        # Lazy fallback so legacy scripts calling det.model.predict() still work without double VRAM in production.
+        if self._model is None and self.backend == "tensorrt":
+            self._model = YOLO(self.engine_path, task="detect")
+        return self._model
+
+    @model.setter
+    def model(self, value):
+        self._model = value
+
+    def predict(self, frame: Union[np.ndarray, str], custom_conf: Optional[float] = None, imgsz: Optional[Union[int, Tuple[int, int]]] = None) -> Dict:
         """
         Executes lightweight weapon scanning on a single video frame.
 
@@ -198,6 +236,47 @@ class Stage1WeaponDetector:
         target_imgsz = imgsz or self.imgsz or (384, 640)
 
         t0 = time.perf_counter()
+        if self.trt_runner is not None:
+            img_bgr = cv2.imread(frame) if isinstance(frame, str) else frame
+            if img_bgr is None:
+                return {"has_threat": False, "boxes": [], "scores": [], "best_box": None, "latency_ms": 0.0}
+            outputs, (scale_r, pad_x, pad_y, orig_h, orig_w) = self.trt_runner.run_bgr(
+                img_bgr, gpu_preprocess=self.gpu_preprocess
+            )
+            out = outputs["output0"][0].float()  # (300, 6): [x1, y1, x2, y2, conf, cls]
+            mask = out[:, 4] >= conf_val
+            if self._keep_class_ids:
+                cls_mask = torch.zeros_like(mask)
+                cls_ids = out[:, 5].long()
+                for cid in self._keep_class_ids:
+                    cls_mask |= (cls_ids == cid)
+                mask &= cls_mask
+            if mask.any():
+                sel = out[mask]
+                boxes = sel[:, :4].clone()
+                boxes[:, [0, 2]] = ((boxes[:, [0, 2]] - pad_x) / scale_r).clamp_(0.0, float(orig_w))
+                boxes[:, [1, 3]] = ((boxes[:, [1, 3]] - pad_y) / scale_r).clamp_(0.0, float(orig_h))
+                scores = sel[:, 4]
+                if self.nms_iou is not None and boxes.shape[0] > 1:
+                    keep = tv_nms(boxes, scores, self.nms_iou)
+                    boxes, scores = boxes[keep], scores[keep]
+                else:
+                    order = torch.argsort(scores, descending=True)
+                    boxes, scores = boxes[order], scores[order]
+                boxes_list = boxes.cpu().numpy().tolist()
+                scores_list = scores.cpu().numpy().tolist()
+            else:
+                boxes_list, scores_list = [], []
+            latency_ms = (time.perf_counter() - t0) * 1000.0
+            best_box = boxes_list[0] if boxes_list else None
+            return {
+                "has_threat": len(boxes_list) > 0,
+                "boxes": boxes_list,
+                "scores": scores_list,
+                "best_box": best_box,
+                "latency_ms": latency_ms,
+            }
+
         meta = None
         if self.gpu_preprocess and isinstance(frame, np.ndarray):
             inp, meta = letterbox_bgr_to_tensor(frame, imgsz=target_imgsz, device=self.device)

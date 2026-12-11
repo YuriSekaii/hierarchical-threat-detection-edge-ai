@@ -404,9 +404,7 @@ class ProductionHierarchicalPipeline:
         """
         dummy = np.zeros((max(h, 32), max(w, 32), 3), dtype=np.uint8)
         try:
-            for _ in range(runs):
-                self.stage2a_tracker.pose_model.predict(dummy, imgsz=self.rect_imgsz, verbose=False,
-                                                        device=self.stage2a_tracker.device)
+            self.stage2a_tracker.warmup(dummy, runs=runs)
         except Exception as e:
             print(f"[STAGE 2a] Pose warm-up skipped: {e}")
 
